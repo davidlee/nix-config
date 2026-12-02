@@ -209,6 +209,11 @@
       Sleipnir = withDevEnv // {server = "\${XDG_RUNTIME_DIR}/sccache.sock";};
       Draupnir = withDevEnv // {server = null;};
     };
+    # Emacs carries EWM only where compositor.ewm is selected, and the EWM
+    # session runs the home's Emacs: one build per host (IMP-076).
+    emacsBuilds = inputs.emacs.packages.${hosts.Sleipnir.system};
+    homeEmacs = c: c.config.services.emacs.package.outPath;
+    withEwm = select "Sleipnir" hosts.Sleipnir [{feature.compositor.ewm.enable = lib.mkForce true;}];
     classes = map (meta: classesOf (validate "checks.factories" ({system = "x86_64-linux";} // meta))) [
       {kind = "nixos";}
       {
@@ -230,6 +235,12 @@
       (expect "no homeConfigurations.\"${username}@Draupnir\"" (homeConfigurations ? "${username}@Draupnir"))
       (expect "Sleipnir's sessionVariables.PATH does not start with ${doctrineBin} ahead of $HOME/.local/bin (modules/user-bin-path.nix): ${sleipnirPath}"
         (lib.hasPrefix "${doctrineBin}:" sleipnirPath && lib.hasInfix ":$HOME/.local/bin:" sleipnirPath))
+      (expect "Sleipnir's home Emacs is not the EWM-less build (emacs/flake.nix)"
+        (homeEmacs homeConfigurations."${username}@Sleipnir" == emacsBuilds.emacs.outPath))
+      (expect "with compositor.ewm, Sleipnir's home Emacs is not the EWM build (emacs/flake.nix)"
+        (homeEmacs (mkHome "Sleipnir" hosts.Sleipnir withEwm) == emacsBuilds.emacs-ewm.outPath))
+      (expect "with compositor.ewm, the EWM session does not run the home's Emacs"
+        ((mkNixos "Sleipnir" hosts.Sleipnir withEwm).config.programs.ewm.emacsPackage.outPath == emacsBuilds.emacs-ewm.outPath))
     ]
     ++ map (host: let
       got = devEnvOf homeConfigurations."${username}@${host}";

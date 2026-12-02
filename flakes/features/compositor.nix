@@ -1,5 +1,6 @@
 # Compositors, in projection order (DEC-026). Shape: README § Feature tree.
-# Each runs on the shared Wayland stack, so each requires desktop.core.
+# Each runs on the shared Wayland stack, so each requires desktop.core;
+# ewm also requires editor.emacs, whose Emacs it runs.
 _: [
   (import ./compositor/sway.nix)
 
@@ -124,12 +125,13 @@ _: [
   }
 
   # Emacs as the compositor: a second greeter session beside umbriel. It runs
-  # the same Emacs as editor.emacs (flakes/emacs, which carries EWM), not the
-  # module's bare emacs-pgtk, so the config finds its packages. That daemon
-  # owns the default server socket; editor.emacs's unit skips this session.
+  # flakes/emacs's build with EWM, not the module's bare emacs-pgtk, so the
+  # config finds its packages; editor.emacs runs the same build (IMP-076).
+  # That daemon owns the default server socket; editor.emacs's unit skips
+  # this session.
   {
     name = "ewm";
-    requires = ["desktop.core"];
+    requires = ["desktop.core" "editor.emacs"];
     nixos = {
       inputs,
       pkgs,
@@ -138,8 +140,15 @@ _: [
       imports = [inputs.ewm.nixosModules.default];
       programs.ewm = {
         enable = true;
-        emacsPackage = inputs.emacs.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        emacsPackage = inputs.emacs.packages.${pkgs.stdenv.hostPlatform.system}.emacs-ewm;
       };
+    };
+    homeManager = {
+      inputs,
+      pkgs,
+      ...
+    }: {
+      emacsPackage = inputs.emacs.packages.${pkgs.stdenv.hostPlatform.system}.emacs-ewm;
     };
   }
 ]

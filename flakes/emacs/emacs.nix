@@ -291,7 +291,8 @@ in
         ]
         # EWM's elisp and compositor module (ewm-core.so), built against this
         # Emacs. Its NixOS session runs this same derivation, and its launcher
-        # requires and starts ewm itself. Absent when `just isolation` stubs it.
+        # requires and starts ewm itself. Absent when ewm is null (the plain
+        # build, flake.nix) or `just isolation` stubs it.
         ++ pkgs.lib.optionals (pkgs.stdenv.hostPlatform.isLinux && ewm ? overlays) [
           ((ewm.overlays.default pkgs pkgs).ewm.override {inherit emacsPackage;})
         ]

@@ -263,7 +263,7 @@ features/
   desktop.nix         [ (import ./desktop/core.nix {inherit lib;}) greeter (import ./desktop/fonts.nix) ]
   desktop/            core.nix  fonts.nix             features big enough for their own file
   desktop/core/       wayland.nix  xdg.nix  gui.nix …  home.nix   modules the core record imports; home.nix its home half
-  compositor.nix      [ (import ./compositor/sway.nix) niri cosmic kde mango umbriel ewm ]   each requires desktop.core
+  compositor.nix      [ (import ./compositor/sway.nix) niri cosmic kde mango umbriel ewm ]   each requires desktop.core; ewm also editor.emacs
   compositor/         sway.nix
   desktop-shell.nix   [ noctalia walker ]
   editor.nix          [ (import ./editor/emacs.nix) neovim kakoune misc zed lem ]
@@ -854,8 +854,9 @@ list, built via [nix-community/emacs-overlay](https://github.com/nix-community/e
 | file | role |
 |------|------|
 | `emacs/emacs.nix` | the package list (`emacsWithPackages`) |
-| `emacs/flake.nix` | its own flake with its own nixpkgs/overlay pins, shared with the `~/.config/emacs` and satan devshells |
-| `features/editor/emacs.nix` | the `editor.emacs` feature: installs it on PATH and as the `services.emacs` daemon |
+| `emacs/flake.nix` | its own flake with its own nixpkgs/overlay pins, shared with the `~/.config/emacs` and satan devshells; outputs `emacs` (default) and, on Linux, `emacs-ewm` (plus EWM's elisp and compositor module) |
+| `features/editor/emacs.nix` | the `editor.emacs` feature: installs `emacsPackage` (default `emacs`) on PATH and as the `services.emacs` daemon |
+| `features/compositor.nix` | `compositor.ewm` sets `emacsPackage` to `emacs-ewm` and runs it as the EWM session, so only hosts selecting it build EWM (IMP-076) |
 
 **Two package sources:**
 

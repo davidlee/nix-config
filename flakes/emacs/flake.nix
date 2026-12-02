@@ -46,14 +46,22 @@
           overlays = [emacs-overlay.overlays.default];
         }));
   in {
-    packages = forAll (pkgs:
+    packages = forAll (pkgs: let
+      inherit (pkgs.stdenv.hostPlatform) isLinux system;
+      # ewm = null: the build without EWM.
+      wrap = ewm: import ./emacs.nix {inherit pkgs emskin ewm foxmacs excali-mode;};
+    in
       rec {
-        emacs = import ./emacs.nix {inherit pkgs emskin ewm foxmacs excali-mode;};
+        emacs = wrap null;
         default = emacs;
       }
-      # Linux-only, and absent when `just isolation` stubs the input.
-      // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.isLinux && emskin ? packages) {
-        emskin = emskin.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # Linux-only, and absent when `just isolation` stubs the input. Only
+      # hosts that select compositor.ewm build it.
+      // pkgs.lib.optionalAttrs (isLinux && ewm ? overlays) {
+        emacs-ewm = wrap ewm;
+      }
+      // pkgs.lib.optionalAttrs (isLinux && emskin ? packages) {
+        emskin = emskin.packages.${system}.default;
       });
   };
 }
