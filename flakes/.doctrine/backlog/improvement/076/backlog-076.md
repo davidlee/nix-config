@@ -39,3 +39,17 @@ the Emacs package.
 ## Verification
 
 `just gate` and `just coverage` (incl. isolation) green, 2026-12-02. Uncommitted.
+
+## Follow-on: Emacs from the cache (2026-12-02)
+
+- `emacs/emacs.nix`: `withXwidgets = false` flag (was a forced `true`
+  override). `override {withXwidgets = false;}` evaluates to the stock
+  `emacs-git-pgtk` outPath (checked), so one expression covers both.
+- `emacs/flake.nix`: `nixpkgs.follows = "emacs-overlay/nixpkgs"`. Evidence:
+  emacs-git-pgtk 20261126.0 against the overlay's nixpkgs (e713fda5) or
+  c5553051 → narinfo 200 on nix-community.cachix.org; against the root lock's
+  nested pin (58d0d3e9) → 404. After the change, Sleipnir's home Emacs
+  (via `--override-input emacs path:…`) → 200.
+- Elisp packages are still built against this Emacs locally (not checked
+  against the cache).
+- Gate + coverage green after both changes.

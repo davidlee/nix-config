@@ -5,6 +5,11 @@
   foxmacs,
   excali-mode,
 }: let
+  # Xwidgets (embedded WebKit browser). Off: the stock emacs-git-pgtk is in
+  # the nix-community cache; this override is not, so true rebuilds Emacs
+  # from source on every emacs-overlay bump (and adds webkitgtk).
+  withXwidgets = false;
+
   emacsPackage =
     if pkgs.stdenv.hostPlatform.isDarwin
     then
@@ -23,11 +28,9 @@
       })
     # Emacs master (32.0.50): excali-mode needs its canvas image type.
     # emacs-overlay's mkGitEmacs forces withXwidgets = false, masking the
-    # nixpkgs default that NixOS/nixpkgs#512124 re-enabled for Emacs != 30.
-    # Drop the override once the overlay stops forcing it.
-    # Cost: the overridden derivation is not in the binary cache, so every
-    # emacs-overlay bump rebuilds Emacs from source (and adds webkitgtk).
-    else pkgs.emacs-git-pgtk.override {withXwidgets = true;};
+    # nixpkgs default that NixOS/nixpkgs#512124 re-enabled for Emacs != 30,
+    # hence the override. Overriding to false yields the stock derivation.
+    else pkgs.emacs-git-pgtk.override {inherit withXwidgets;};
 
   emacsPackages = pkgs.emacsPackagesFor emacsPackage;
 in

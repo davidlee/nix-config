@@ -5,8 +5,10 @@
   # pins: consumers should not `follows` them, so every devshell shares one
   # build. The host imports ./emacs.nix directly with its own pkgs.
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     emacs-overlay.url = "github:nix-community/emacs-overlay";
+    # The overlay's own pin: nix-community's cache builds emacs-git against
+    # it, so Emacs comes from the cache rather than compiling locally.
+    nixpkgs.follows = "emacs-overlay/nixpkgs";
     # Nested Wayland compositor for Emacs: its elisp joins the package list
     # and its binary is re-exported, both from this one pin so they match.
     emskin.url = "github:davidlee/emskin";

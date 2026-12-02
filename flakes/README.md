@@ -848,8 +848,11 @@ See [ALARM.md](./ALARM.md). `features/audio/alarm.nix` (`audio.alarm`, selected 
 
 ### Emacs
 
-emacs-unstable-pgtk (emacs-macport on darwin) plus a hand-maintained package
-list, built via [nix-community/emacs-overlay](https://github.com/nix-community/emacs-overlay).
+emacs-git-pgtk (Emacs 32; emacs-macport on darwin) plus a hand-maintained
+package list, built via [nix-community/emacs-overlay](https://github.com/nix-community/emacs-overlay).
+Its nixpkgs follows the overlay's, so Emacs comes from the nix-community cache.
+`withXwidgets` in `emacs/emacs.nix` (off) re-enables xwidgets, at the cost of
+compiling Emacs locally on every overlay bump.
 
 | file | role |
 |------|------|
