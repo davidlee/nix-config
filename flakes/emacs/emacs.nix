@@ -251,6 +251,7 @@ in
           gptel-agent
           gptel-inline
           macher
+          roc-ts-mode
           standard-themes
           gruvbox-theme
           molokai-theme
