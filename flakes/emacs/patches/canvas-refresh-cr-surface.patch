@@ -1,0 +1,21 @@
+--- a/src/image.c	2026-12-03 13:29:24.648048011 +1100
++++ b/src/image.c	2026-12-03 13:29:24.658761479 +1100
+@@ -5828,6 +5828,18 @@
+ 	    memcpy (dst + (y * stride), src + (y * width), 4 * width);
+ 	}
+       cairo_surface_mark_dirty (surface);
++
++      /* The draw routines paint img->cr_surface, a copy of the pattern
++	 made by cr_put_image_to_cr_data; repaint it from the updated
++	 pattern, or the refresh never reaches the screen.  */
++      if (img->cr_surface)
++	{
++	  cairo_t *cr = cairo_create (img->cr_surface);
++	  cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
++	  cairo_set_source (cr, img->cr_data);
++	  cairo_paint (cr);
++	  cairo_destroy (cr);
++	}
+     }
+ #elif defined HAVE_X_WINDOWS
+   /* X11: Optimized canvas reloading.  Reuse the existing pixmap.  */

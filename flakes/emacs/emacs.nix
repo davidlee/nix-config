@@ -30,7 +30,12 @@
     # emacs-overlay's mkGitEmacs forces withXwidgets = false, masking the
     # nixpkgs default that NixOS/nixpkgs#512124 re-enabled for Emacs != 30,
     # hence the override. Overriding to false yields the stock derivation.
-    else pkgs.emacs-git-pgtk.override {inherit withXwidgets;};
+    # The patch forces a source build either way; drop it once upstream
+    # fixes canvas-refresh for the Cairo image copy (`img->cr_surface').
+    else
+      (pkgs.emacs-git-pgtk.override {inherit withXwidgets;}).overrideAttrs (old: {
+        patches = (old.patches or []) ++ [./patches/canvas-refresh-cr-surface.patch];
+      });
 
   emacsPackages = pkgs.emacsPackagesFor emacsPackage;
 in
