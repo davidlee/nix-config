@@ -265,6 +265,8 @@ in
           molokai-theme
           nushell-ts-mode
           markdown-preview-eww
+          sly
+
           # Grammars for modes that error or warn without them.  Nu config
           # files are edited outside language-specific devshells; Janet's
           # toolchain comes from project devshells, its grammar from here.
