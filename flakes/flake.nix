@@ -194,10 +194,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # A window manager for river (features/compositor.nix). Its flake builds
+    # A window manager for river (features/compositor.nix): my fork of
+    # codeberg.org/pkap/argen, to hack on. Its flake builds
     # x86_64-linux only.
     argen = {
-      url = "git+https://codeberg.org/pkap/argen";
+      url = "git+https://codeberg.org/davlee/argen";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
