@@ -60,11 +60,11 @@
     },
     "excali-mode": {
       "locked": {
-        "lastModified": 1796263877,
-        "narHash": "sha256-xaXsmEhW+X3DFNBMlhQS0Ca+3FNt7k8z3AdEo6ApNOY=",
+        "lastModified": 1796267902,
+        "narHash": "sha256-T/AsYjcDZqrJZq4okW8JC3AgCZQESwdlVZxjjev0hoI=",
         "owner": "davidlee",
         "repo": "excali-mode",
-        "rev": "2615056a21dcacc40ff1f1c2abdbc04063ad1137",
+        "rev": "b1ba9b5f56d937066af0fc9f23ffeacc6afbf955",
         "type": "github"
       },
       "original": {
