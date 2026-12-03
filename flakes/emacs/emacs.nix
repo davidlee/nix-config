@@ -5,10 +5,10 @@
   foxmacs,
   excali-mode,
 }: let
-  # Xwidgets (embedded WebKit browser). Off: the stock emacs-git-pgtk is in
-  # the nix-community cache; this override is not, so true rebuilds Emacs
+  # Xwidgets (embedded WebKit browser). Costly: the stock emacs-git-pgtk is
+  # in the nix-community cache; this override is not, so true rebuilds Emacs
   # from source on every emacs-overlay bump (and adds webkitgtk).
-  withXwidgets = false;
+  withXwidgets = true;
 
   emacsPackage =
     if pkgs.stdenv.hostPlatform.isDarwin
