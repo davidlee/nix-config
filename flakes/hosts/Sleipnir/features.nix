@@ -81,6 +81,7 @@
     cosmic.enable = false;
     kde.enable = false;
     mango.enable = false;
+    river.enable = true;
     umbriel.enable = true;
     ewm.enable = false;
   };

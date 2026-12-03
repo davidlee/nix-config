@@ -114,6 +114,19 @@ _: [
     };
   }
 
+  # river ≥0.4: compositor only; windows are placed by a separate window
+  # manager speaking river-window-management-v1 (protocol XML under
+  # share/river-protocols). Not programs.river: that aliases river-classic.
+  # The session runs ~/.config/river/init, which starts the WM.
+  {
+    name = "river";
+    requires = ["desktop.core"];
+    nixos = {pkgs, ...}: {
+      environment.systemPackages = [pkgs.river];
+      services.displayManager.sessionPackages = [pkgs.river];
+    };
+  }
+
   {
     name = "umbriel";
     requires = ["desktop.core"];
