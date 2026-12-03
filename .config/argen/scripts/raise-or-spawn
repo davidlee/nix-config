@@ -1,0 +1,22 @@
+#!/bin/sh
+# raise-or-spawn <app-id> <command> [args...]
+#
+# Argen's take on umbriel's raise-cycle-or-spawn. With no window of <app-id>,
+# run the command. Otherwise attach a match to the current context and focus
+# it: argen brings the window here rather than going to it. Repeated presses
+# cycle through the matches, starting after the focused one.
+set -eu
+[ $# -ge 2 ] || { echo "usage: ${0##*/} <app-id> <command> [args...]" >&2; exit 2; }
+app_id=$1
+shift
+
+target=$(argenctl window list --json | jq -r --arg app "$app_id" '
+  [.[] | select(.app_id == $app)] as $m
+  | ($m | map(.focused) | index(true)) as $i
+  | if ($m | length) == 0 then empty
+    else $m[(if $i == null then 0 else $i + 1 end) % ($m | length)].id end')
+
+if [ -z "$target" ]; then
+  exec "$@"
+fi
+exec argenctl window attach "$target"

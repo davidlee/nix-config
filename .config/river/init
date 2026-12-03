@@ -1,0 +1,6 @@
+#!/bin/sh
+# river's greeter session runs this; `river -c <cmd>` skips it (nested use).
+# Starts the window manager. Not yet wired: the systemd graphical session
+# (desktop.core binds its units to graphical-session.target) and umbriel's
+# autostart (noctalia, vicinae server, 1password, signal).
+exec argen

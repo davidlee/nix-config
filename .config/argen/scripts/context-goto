@@ -1,0 +1,9 @@
+#!/bin/sh
+# context-goto <name>: switch to the named context, creating it if absent.
+# Stands in for umbriel's numbered workspaces.
+set -eu
+name=${1:?usage: context-goto <name>}
+if argenctl context list | grep -qxF "$name"; then
+  exec argenctl context switch "$name"
+fi
+exec argenctl context new "$name"

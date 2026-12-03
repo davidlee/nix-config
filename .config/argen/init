@@ -1,0 +1,152 @@
+#!/bin/sh
+# argen's runtime config: each line is an argenctl call. Argen runs this at
+# startup; Super+Shift+C re-runs it. Bindings follow ~/.config/umbriel/keybinds
+# where argen has an equivalent; the rest are listed at the bottom.
+#
+# Model differences from umbriel (argen(1) CONCEPTS):
+#   - contexts are named, global workspaces; a window can be attached to several.
+#   - focus/swap move through layout order (next/prev), not by direction.
+#   - layouts: stacktile, monocle, columns, scrolling.
+#
+# Nested in umbriel, umbriel takes Super chords first: press Super+Escape
+# on the river window to pass them through (umbriel keybinds/system.toml);
+# argen leaves Super+Escape unbound.
+
+# shellcheck disable=SC2016 # sh bindings expand when they fire, in argen
+scripts=${XDG_CONFIG_HOME:-$HOME/.config}/argen/scripts
+
+bind() { argenctl binding set normal "$@"; }
+bind_repeat() { argenctl binding set --repeat normal "$@"; }
+bind_always() { for mode in normal locked; do argenctl binding set "$mode" "$@"; done; }
+
+# --- apps (umbriel keybinds/apps.toml) ---------------------------------
+bind Super Return exec ghostty
+bind Control+Shift grave exec ghostty +toggle-quick-terminal
+bind Super+Shift Return exec firefox
+bind Control+Alt+Shift L sh 'ghostty --title=CLOCK -e clock-rs --fmt "%d %b" -c "#ff7700"'
+
+# raise or run: attaches the match here, cycling on repeat
+bind Control+Alt+Shift grave exec "$scripts/raise-or-spawn" emacs emacsclient -n -c
+bind Super apostrophe exec "$scripts/raise-or-spawn" com.mitchellh.ghostty ghostty
+bind Control+Alt+Shift B exec "$scripts/raise-or-spawn" firefox-devedition firefox
+bind Super semicolon exec "$scripts/raise-or-spawn" kitty kitty
+bind Control+Alt+Shift E exec "$scripts/raise-or-spawn" org.kde.dolphin dolphin
+bind Super E exec "$scripts/raise-or-spawn" io.github.lgse.Strata strata
+
+# --- system (keybinds/system.toml) -------------------------------------
+bind Super+Shift C exec "$0" # reload this file
+bind Super Q window close
+bind Super Space exec vicinae toggle
+bind Alt+Super Space exec noctalia msg panel-toggle launcher
+bind Super Z exec noctalia msg panel-toggle clipboard
+bind Super Tab exec noctalia msg window-switcher
+bind Super+Alt L exec noctalia msg session lock
+bind Super+Shift E exit
+# Control+Alt+Delete: left as argen's built-in exit (umbriel: session panel)
+bind Super+Control M exec noctalia msg mic-volume-set 100
+bind Super B exec noctalia msg bar-toggle
+bind Super+Control comma exec noctalia msg settings-toggle
+bind Super Y exec noctalia msg panel-toggle wallpaper
+bind Super U exec noctalia msg panel-toggle control-center notifications
+bind Super L exec noctalia msg panel-toggle control-center
+
+# --- media (keybinds/media.toml) ---------------------------------------
+bind_always None XF86AudioRaiseVolume exec noctalia msg volume-up
+bind_always None XF86AudioLowerVolume exec noctalia msg volume-down
+bind_always None XF86AudioMute exec noctalia msg volume-mute
+bind_always None XF86AudioMicMute exec noctalia msg mic-mute
+bind_always None XF86AudioPause exec noctalia msg media toggle
+bind_always None XF86AudioPlay exec noctalia msg media toggle
+bind_always None XF86AudioPrev exec noctalia msg media previous
+bind_always None XF86AudioNext exec noctalia msg media next
+bind_always Super backslash exec "$HOME/.config/umbriel/scripts/toggle-audio-sink"
+bind_always None XF86MonBrightnessUp exec noctalia msg brightness-up 5
+bind_always None XF86MonBrightnessDown exec noctalia msg brightness-down 5
+bind None F9 exec "$HOME/.local/bin/dictate" toggle
+
+# screenshots: area and screen only; window mode asks umbriel for geometry
+shot=$HOME/.config/umbriel/scripts/screenshot
+bind None Print exec "$shot" area
+bind Control Print exec "$shot" screen
+bind None F10 exec "$shot" area
+bind Control F10 exec "$shot" screen
+
+# --- navigation (keybinds/navigation.toml) -----------------------------
+bind Super Left window focus prev
+bind Super Up window focus prev
+bind Super Right window focus next
+bind Super Down window focus next
+bind Super+Alt Tab window focus next
+bind Super+Alt+Shift Tab window focus prev
+
+bind Super+Shift Left window swap prev
+bind Super+Shift Up window swap prev
+bind Super+Shift Right window swap next
+bind Super+Shift Down window swap next
+bind Super+Alt Left window swap prev
+bind Super+Alt Right window swap next
+bind Super+Control Return window swap prev
+bind Super+Control+Shift Return window swap next
+bind Super+Alt Return window zoom # swap with the master
+
+# columns: merge pulls into the neighbour's column, split pulls out
+bind Super bracketleft window merge left
+bind Super bracketright window merge right
+bind Super comma window split left
+bind Super period window split right
+
+# outputs
+bind Super+Control+Shift Left output focus prev
+bind Super+Control+Shift Right output focus next
+bind Super+Alt+Control+Shift Left window send prev
+bind Super+Alt+Control+Shift Right window send next
+
+# sizing; the layout decides what a tiled resize means
+bind_repeat Super minus window resize width -100
+bind_repeat Super equal window resize width +100
+bind_repeat Super+Shift minus window resize height -100
+bind_repeat Super+Shift equal window resize height +100
+
+bind Super F layout switch monocle # umbriel: maximize
+bind Super+Shift F window fullscreen
+bind Super V window float
+
+# layouts: Super+W cycles (umbriel: toggle); Super+Shift+W scrolling
+bind Super W layout switch next
+bind Super+Shift W layout switch scrolling
+
+# --- contexts (keybinds/workspace.toml) --------------------------------
+# Numbered contexts stand in for workspaces 1-9, created on first visit.
+for n in 1 2 3 4 5 6 7 8 9; do
+  bind Super "$n" exec "$scripts/context-goto" "$n"
+done
+bind Super+Control Tab context switch --last
+bind Super+Alt R sh 'name=$(fuzzel -d --prompt-only "new > ") && argenctl context new "$name"'
+bind Super+Control X context close
+# New, argen-only: fuzzy-switch context, and attach/detach.
+bind Super+Shift Page_Down sh 'argenctl context switch "$(argenctl context list | fuzzel -d --only-match)"'
+# Attach a window from anywhere to this context; detach the focused one.
+bind Super+Shift D sh 'id=$(argenctl window list | fuzzel -d --with-nth 2 --accept-nth 1 --only-match) && argenctl window attach "$id"'
+bind Super+Control D window detach
+
+# --- mouse (keybinds/mouse.toml) ---------------------------------------
+argenctl pointer-binding set normal Super BTN_LEFT move-window
+argenctl pointer-binding set normal Super BTN_RIGHT resize-window
+argenctl pointer-binding set normal Super BTN_MIDDLE scroll
+
+# --- input and appearance (input.toml, gruvbox.toml) -------------------
+argenctl config set cursor-theme breeze_cursors
+argenctl config set cursor-size 48
+argenctl config set border-width 2
+argenctl config set border-color-focused 0xd79921
+argenctl config set border-color-unfocused 0x282828
+argenctl config set default-layout scrolling
+
+# --- not mapped: no argen equivalent ----------------------------------
+# scratchpads (Super+N/D/I, Ctrl+Alt+Shift+G/Y/1/C/D/U/F): argen's `window
+#   toggle <id>` attaches/detaches one window; see example/init's Super+U.
+# move window to workspace N (Super+Shift+N): argen attaches windows to the
+#   current context rather than sending them away.
+# column/stack ops beyond merge/split, master count, extent cycling, tabbed
+#   columns, pinning, window-focus-last, dpms-off, cheatsheet, mouse wheel
+#   binds (argen binds buttons only), Alt+Print/Alt+F10 window shots.
