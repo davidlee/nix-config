@@ -127,6 +127,21 @@ _: [
     };
   }
 
+  # A window manager for river, not a compositor: river's session runs
+  # ~/.config/river/init, which starts it; nested, `river -c argen`.
+  # Configured at runtime by ~/.config/argen/init through argenctl.
+  {
+    name = "argen";
+    requires = ["compositor.river"];
+    nixos = {
+      inputs,
+      pkgs,
+      ...
+    }: {
+      environment.systemPackages = [inputs.argen.packages.${pkgs.stdenv.hostPlatform.system}.default];
+    };
+  }
+
   {
     name = "umbriel";
     requires = ["desktop.core"];

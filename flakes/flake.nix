@@ -194,6 +194,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # A window manager for river (features/compositor.nix). Its flake builds
+    # x86_64-linux only.
+    argen = {
+      url = "git+https://codeberg.org/pkap/argen";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     lem = {
       url = "github:lem-project/lem";
       inputs = {

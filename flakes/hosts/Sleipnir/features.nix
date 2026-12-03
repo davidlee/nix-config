@@ -82,6 +82,7 @@
     kde.enable = false;
     mango.enable = false;
     river.enable = true;
+    argen.enable = true;
     umbriel.enable = true;
     ewm.enable = false;
   };
