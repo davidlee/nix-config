@@ -1,0 +1,42 @@
+memory_uid = "mem_01a239c9c25e7260a140e29c1d6e9bed"
+schema_version = 1
+lifespan = "episodic"
+memory_type = "fact"
+status = "active"
+title = "Emacs master pgtk: canvas-refresh broken since ~2026-11-21; flakes/emacs carries a patch"
+summary = "Cairo img->cr_surface copy never updated by canvas refresh; excali shows black/garbage tiles. Local patch in flakes/emacs/patches; drop when upstream fixes."
+created = "2026-12-03"
+updated = "2026-12-03"
+
+[scope]
+paths = ["flakes/emacs/emacs.nix", "flakes/emacs/patches/canvas-refresh-cr-surface.patch", "flakes/emacs/patches/canvas-refresh-cr-surface.bug.md"]
+globs = []
+commands = []
+tags = ["emacs", "excali", "canvas", "regression"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "b664d5bb53ec07d39d39945c2e96325522881350"
+ref_name = "refs/heads/main"
+checkout_state_id = "a14fddfaebf20652259d136f282c727827b179bd7db05891f6cf833ac30f9ad7"
+base_commit = "3bf1313c2545e663e410d15752adbff7aa5e9049"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "medium"
+
+[ranking]
+severity = "high"
+weight = 0
+

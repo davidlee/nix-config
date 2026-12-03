@@ -1,0 +1,42 @@
+memory_uid = "mem_01a239c9c2947cc1aa49628e7708c356"
+schema_version = 1
+lifespan = "procedural"
+memory_type = "pattern"
+status = "active"
+title = "Test GUI Emacs off-screen: headless sway + grim, never pop windows on the user's desktop"
+summary = "User finds test frames popping on their screen very annoying. Run GUI Emacs under WLR_BACKENDS=headless sway and screenshot with grim."
+created = "2026-12-03"
+updated = "2026-12-03"
+
+[scope]
+paths = []
+globs = []
+commands = []
+tags = ["emacs", "testing", "wayland", "feedback"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "b664d5bb53ec07d39d39945c2e96325522881350"
+ref_name = "refs/heads/main"
+checkout_state_id = "307f4ccbb621d736ebc44e4c79521dc493639d3fabb241943b0eeb6241b64296"
+base_commit = "3bf1313c2545e663e410d15752adbff7aa5e9049"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "medium"
+
+[ranking]
+severity = "high"
+weight = 0
+
