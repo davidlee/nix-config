@@ -1,0 +1,47 @@
+From ac894ff01a11812b44988333f8301f4da815bde5 Mon Sep 17 00:00:00 2001
+From: David Lee <dav@davlee.com>
+Date: Thu, 3 Dec 2026 15:01:53 +1100
+Subject: [PATCH] Repaint the Cairo surface copy when a canvas is refreshed
+
+Since the change for Bug#79204, images are drawn from img->cr_surface,
+a copy of the pattern made when the image is loaded.  Refreshing a
+canvas updated only the pattern, so the change never reached the
+screen.
+
+* src/image.c (canvas_prepare_for_display) [USE_CAIRO]: Repaint
+img->cr_surface from the updated pattern.  (Bug#79204)
+
+Copyright-paperwork-exempt: yes
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WzuYnH62oHsf3pcHfix3Et
+---
+ src/image.c | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/src/image.c b/src/image.c
+index cffbd933d92..57be1d3cfb8 100644
+--- a/src/image.c
++++ b/src/image.c
+@@ -5828,6 +5828,18 @@ canvas_prepare_for_display (struct frame *f, struct image *img)
+ 	    memcpy (dst + (y * stride), src + (y * width), 4 * width);
+ 	}
+       cairo_surface_mark_dirty (surface);
++
++      /* The draw routines paint img->cr_surface, a copy of the pattern
++	 made by cr_put_image_to_cr_data; repaint it from the updated
++	 pattern, or the refresh never reaches the screen.  */
++      if (img->cr_surface)
++	{
++	  cairo_t *cr = cairo_create (img->cr_surface);
++	  cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
++	  cairo_set_source (cr, img->cr_data);
++	  cairo_paint (cr);
++	  cairo_destroy (cr);
++	}
+     }
+ #elif defined HAVE_X_WINDOWS
+   /* X11: Optimized canvas reloading.  Reuse the existing pixmap.  */
+-- 
+2.56.1
+

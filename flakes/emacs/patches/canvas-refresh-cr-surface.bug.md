@@ -2,7 +2,10 @@
 
 Status: DRAFT, not sent. Patch: `canvas-refresh-cr-surface.patch` (same dir).
 Send as a follow-up to Bug#79204, the bug of the change that caused it:
-mail 79204@debbugs.gnu.org (reopen it if it is closed).  Attach the patch.
+mail 79204@debbugs.gnu.org (reopen it if it is closed).  Attach
+`0001-Repaint-the-Cairo-surface-copy-when-a-canvas-is-refr.patch` (same
+dir; `git format-patch` of branch `fix-canvas-cr-surface` in
+~/.local/src/emacs).  The bare `.patch` is what emacs.nix applies.
 
 ---
 
