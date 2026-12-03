@@ -10,8 +10,10 @@ leaves the Cairo image copy (`img->cr_surface`) stale under pgtk, so canvas
 images (excali-mode) render wrong. The patch forces a source build on every
 emacs-overlay bump.
 
-Not reported upstream yet (2026-12-03): Emacs takes patches by mailing list
-(bug-gnu-emacs), and the user expects it to be noticed and fixed soon. The
+Caused by Emacs c9f0656d475 (Bug#79204, landed 2026-11-21); still broken on
+master 2026-12-02. Not reported upstream yet (2026-12-03): Emacs takes
+patches by mail (a follow-up goes to 79204@debbugs.gnu.org), and the user
+expects it to be noticed and fixed soon. Watch Bug#79204 for a fix. The
 draft report sits beside the patch:
 `flakes/emacs/patches/canvas-refresh-cr-surface.bug.md`.
 

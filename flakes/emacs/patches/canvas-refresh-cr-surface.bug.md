@@ -1,16 +1,17 @@
 # Draft: bug-gnu-emacs report — canvas-refresh does not reach the screen on Cairo
 
 Status: DRAFT, not sent. Patch: `canvas-refresh-cr-surface.patch` (same dir).
-Send to bug-gnu-emacs@gnu.org (or `M-x report-emacs-bug`, which adds
-system details). Attach the patch.
+Send as a follow-up to Bug#79204, the bug of the change that caused it:
+mail 79204@debbugs.gnu.org (reopen it if it is closed).  Attach the patch.
 
 ---
 
 Subject: 32.0.50; canvas-refresh has no visible effect on Cairo builds (img->cr_surface is never updated)
 
-On Cairo builds (seen on pgtk), a canvas image shows black or stale
-pixels: changes to its pixel buffer followed by `canvas-refresh` never
-reach the screen.
+Since c9f0656d475 (Bug#79204, "Improve performance when working with
+large images in Cairo"), a canvas image on Cairo builds (seen on pgtk)
+shows black or stale pixels: changes to its pixel buffer followed by
+`canvas-refresh` never reach the screen.
 
 ## Recipe (emacs -Q, pgtk)
 
@@ -44,11 +45,11 @@ Bisected using prebuilt pgtk builds and an excali-mode resize test
 (tiles of canvas images, see below):
 
 - good: 6fcbd85db7f70488027744d8af3f1446b73ca004 (2026-11-14)
-- bad:  aaa70b9 (between 2026-11-14 and 2026-11-21; short hash from the
-  emacs-overlay source)
+- bad:  builds from 2026-11-21 on
 
-In that range, `cr_put_image_to_cr_data` (image.c) began making a second
-surface, `img->cr_surface`.  It paints the pattern once onto a new image
+The only change to image.c or pgtkterm.c in that range is c9f0656d475
+(committed 2026-11-21).  With it, `cr_put_image_to_cr_data` (image.c)
+makes a second surface, `img->cr_surface`.  It paints the pattern once onto a new image
 surface, sized by `cr_adjust_surface_size`.  `pgtk_cr_draw_image` now
 draws that surface (pgtkterm.c, `pgtk_cr_draw_image (..., s->img->cr_data,
 s->img->cr_surface, ...)`).
@@ -65,6 +66,11 @@ pattern with `CAIRO_OPERATOR_SOURCE`.  With the patch, both the recipe above
 and the module case render correctly.
 
 ## Possibly related (not verified)
+
+The same commit makes `x_cr_draw_image` (xterm.c) draw `img->cr_surface`,
+and on a Cairo build `canvas_prepare_for_display` takes the `USE_CAIRO`
+branch before the X11 one.  So X11 Cairo builds probably show the same
+bug.  I have only tested pgtk.
 
 `cr_adjust_surface_size` scales the copy by resx/96 and resy/96, but the
 pattern is painted at 1:1.  At a DPI other than 96 this would leave part of
@@ -89,3 +95,7 @@ grid scrambles as the window is resized.
   11-26 and 12-02 bad; 12-02 + patch good.
 - Before sending: check whether master already fixed this, by grepping
   `canvas_prepare_for_display` for `cr_surface`.
+- 2026-12-03: still broken on master adf3827dd6c (2026-12-02).
+  `cr_surface` is only created and freed in image.c; the patch applies
+  cleanly.  No later commit touches image.c/pgtkterm.c or mentions canvas.
+  Culprit found by `git log` in ~/.local/src/emacs, not by bisect build.
