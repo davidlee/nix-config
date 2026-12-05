@@ -1,6 +1,34 @@
 #!/bin/sh
 # river's greeter session runs this; `river -c <cmd>` skips it (nested use).
-# Starts the window manager. Not yet wired: the systemd graphical session
-# (desktop.core binds its units to graphical-session.target) and umbriel's
-# autostart (noctalia, vicinae server, 1password, signal).
-exec argen
+#
+# Bare boot for flakes:IMP-077: orrery (~/dev/orrery) as the WM under a plain
+# restart loop. If orrery exits, river runs on with no WM and no key works;
+# the loop starts a new orrery, which takes over the windows. Falls back to
+# argen when orrery's tools fail to build. Not yet wired: the systemd
+# graphical session (desktop.core binds its units to graphical-session.target)
+# and umbriel's autostart (noctalia, vicinae server, 1password, signal).
+# IMP-077 replaces this loop with a supervised user unit.
+
+orrery=$HOME/dev/orrery/.worktrees/session-wm # until session-wm merges to main
+state=${XDG_STATE_HOME:-$HOME/.local/state}/orrery
+mkdir -p "$state"
+exec >>"$state/session.log" 2>&1
+echo "== river session $(date -Is)"
+
+# orrery's SBCL and the env its flake declares (devEnv.env), minus
+# FONTCONFIG_FILE: that pins one font for jails, and every client orrery
+# spawns would inherit it. The out-link keeps the tools from being collected.
+tools=$(nix build --print-out-paths -o "$state/tools" "$orrery#dev-tools") &&
+  exports=$(nix eval --raw "$orrery#dev-tools.passthru.devEnv.env" --apply '
+    env: builtins.concatStringsSep "\n" (map (k: "export ${k}=\"${env.${k}}\"")
+      (builtins.attrNames (removeAttrs env ["FONTCONFIG_FILE"])))') ||
+  exec argen
+eval "$exports"
+export PATH="$tools/bin:$PATH"
+
+while true; do
+  echo "== orrery start $(date -Is)"
+  "$orrery/scripts/session"
+  echo "== orrery exit $? $(date -Is)"
+  sleep 1
+done
