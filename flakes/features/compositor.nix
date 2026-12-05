@@ -118,12 +118,27 @@ _: [
   # manager speaking river-window-management-v1 (protocol XML under
   # share/river-protocols). Not programs.river: that aliases river-classic.
   # The session runs ~/.config/river/init, which starts the WM.
+  #
+  # river-session.target makes that session systemd's graphical session, as
+  # umbriel-session.target does for umbriel. The greeter launches river, not
+  # systemd, so the init script starts the target and stops it when river
+  # sends it SIGTERM on exit (IMP-077).
   {
     name = "river";
     requires = ["desktop.core"];
     nixos = {pkgs, ...}: {
       environment.systemPackages = [pkgs.river];
       services.displayManager.sessionPackages = [pkgs.river];
+    };
+    homeManager = _: {
+      systemd.user.targets.river-session.Unit = {
+        Description = "River compositor session";
+        Documentation = ["man:systemd.special(7)"];
+        BindsTo = ["graphical-session.target"];
+        Wants = ["graphical-session.target" "xdg-desktop-autostart.target"];
+        After = ["graphical-session-pre.target"];
+        Before = ["xdg-desktop-autostart.target"];
+      };
     };
   }
 

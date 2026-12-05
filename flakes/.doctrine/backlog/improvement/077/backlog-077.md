@@ -41,7 +41,7 @@ greeter ─► river ─► ~/.config/river/init
                       └─ trap TERM → systemctl --user stop river-session.target; sleep until signalled
 river-session.target   BindsTo + Wants graphical-session.target; After graphical-session-pre.target
 orrery.service         PartOf + WantedBy river-session.target
-                       ExecStart = <orrery's SBCL> --script %h/dev/orrery/scripts/session.lisp
+                       ExecStart = %h/dev/orrery/scripts/session   (orrery's SBCL and env)
                        Restart=always, RestartSec=1; [Unit] StartLimitIntervalSec=0
 autostart units        as under umbriel, via graphical-session.target
 ```
@@ -49,6 +49,9 @@ autostart units        as under umbriel, via graphical-session.target
 - `Restart=always`, not `on-failure`: `(orrery:stop)` exits 0 and is meant
   to restart orrery in a fresh image.
 - `StartLimitIntervalSec=0`: giving up leaves a session with no working keys.
+- `ExecStart` runs `scripts/session`, not `sbcl --script`: `--script`
+  implies `--lose-on-corruption`, so a stack overflow kills orrery before its
+  session debugger hook sees it (orrery `774737e`).
 - Where orrery's SBCL comes from (open): proposed, orrery's flake exports its
   SBCL with orrery's Lisp libraries as a package, and this flake takes orrery
   as an input for that package only. The unit loads the live checkout in
@@ -60,6 +63,88 @@ autostart units        as under umbriel, via graphical-session.target
 ## Before this
 
 A first real boot of the River session with orrery under a plain shell loop
-in `~/.config/river/init` (the loop is in orrery's README), to see what the
-bare session lacks. That boot also serves as orrery's live check. Its
-findings feed this item.
+in `~/.config/river/init` (the loop is in orrery's README, on its unmerged
+`session-wm` branch), to see what the bare session lacks. That boot also
+serves as orrery's live check. Its findings feed this item.
+
+### Status (2026-12-06): init ready, boot not yet done
+
+`~/.config/river/init` now runs orrery under that loop:
+
+- orrery from `~/dev/orrery/.worktrees/session-wm` until that branch merges.
+- Tools: `nix build <orrery>#dev-tools` (out-link
+  `~/.local/state/orrery/tools`, a GC root) on `PATH`, plus the env its flake
+  declares (`dev-tools.passthru.devEnv.env`, via `nix eval --apply`), minus
+  `FONTCONFIG_FILE`. That file lists only Hasklug, for jails. Every client
+  orrery spawns would inherit it. The host has Hasklug.
+- Falls back to `exec argen` if the build or the evaluation fails.
+- Log: `~/.local/state/orrery/session.log`, one `== orrery start/exit` line
+  per restart.
+
+Checked under headless river 0.5.2: the tools build in about 2 s, orrery
+connects (`orrery: managing wayland-N`), and when river ends, no orrery is
+left. If the nested live check still holds slynk's port 4008, the init file
+reports `EADDRINUSE` and orrery runs on.
+
+Watch for in the boot (inference, untested):
+- `LD_LIBRARY_PATH` (orrery's wayland, xkbcommon, cairo) leaks into every
+  client orrery spawns. It takes precedence over their RUNPATH.
+- Whether `nix` and the user's env (e.g. `SSH_AUTH_SOCK`) reach the greeter's
+  session.
+- What is missing without `graphical-session.target`: the bar, launcher,
+  portals, 1Password, notifications.
+
+### First boot (2026-12-06): orrery is the primary WM; session target added
+
+Observed (journal, user manager): `emacs.service` failed with
+`Dependency failed` after `Current graphical user session is inactive.` That
+line is systemd's message for an unmet `Requisite=graphical-session.target`
+(the target's Description plus "is inactive"), not the greeter's. logind marks
+the greetd session (`Type=wayland`, `Active=yes`) correctly.
+
+Built (the first half of the sketch, without orrery.service):
+- `river-session.target` (Home Manager, `features/compositor.nix`):
+  `BindsTo`/`Wants` `graphical-session.target`, `Wants`/`Before`
+  `xdg-desktop-autostart.target`, `After` `graphical-session-pre.target`;
+  the same as `umbriel-session.target`.
+- `~/.config/river/init` unsets, then publishes (`dbus-update-activation-environment
+  --systemd`) the names umbriel publishes: `WAYLAND_DISPLAY DISPLAY
+  XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME
+  XCURSOR_SIZE`, also unsetting `UMBRIEL_SOCKET`. It then starts the target.
+  An `EXIT` trap stops it; `TERM`/`HUP`/`INT` exit.
+- The loop runs `while kill -0 "$PPID"` (river). Found by the user: a river
+  that crashes sends no SIGTERM, and `while true` restarted orrery against a
+  dead display. river 0.5.2 sets no parent-death signal (`main.zig`: it sends
+  SIGTERM to the init's process group only when it shuts down cleanly).
+- The argen fallback is `argen; exit`, not `exec argen`. `exec` would drop
+  the trap.
+- The init stops `river-session.target` before it publishes the environment.
+  Observed at the first restart: the old session's init had no trap, so the
+  target stayed active. walker and goad restarted against the dead
+  `WAYLAND_DISPLAY` and failed (walker hit its start limit). The new init's
+  start was then a no-op, so the autostart units (blueman, flameshot) did not
+  come back. Recovered by hand with `reset-failed` and a start.
+
+Verified live (2026-12-06, the second boot): `river-session.target`,
+`graphical-session.target` and `emacs.service` are active, `WAYLAND_DISPLAY`
+is river's, and the user manager has no failed units.
+
+Next (the user's plan): run orrery from `~/dev/orrery/.worktrees/stable`
+instead of `session-wm`.
+
+Checked: headless river, `systemctl` and `dbus-update-activation-environment`
+stubbed, river SIGKILLed after orrery connected. orrery exits 1, the loop
+ends, the trap calls `systemctl --user stop --no-block river-session.target`,
+and no init is left. shellcheck clean.
+
+Open:
+- Session identity is still `umbriel` (`features/desktop/core/wayland.nix`
+  sets `XDG_CURRENT_DESKTOP`/`XDG_SESSION_DESKTOP` system-wide). The river
+  session publishes that, so portals use umbriel's config. Settle with ISS-001.
+- umbriel starts noctalia, the vicinae server, 1password and signal itself,
+  from `~/.config/umbriel/config.toml` `[general] autostart`, and publishes
+  that file's `[environment]` table (`ELECTRON_OZONE_PLATFORM_HINT`,
+  `SDL_VIDEODRIVER`, ...) to the user manager. River's session does neither.
+  These could move to units and `environment.d` and be shared by both
+  sessions.
+- orrery.service, which would replace the loop.
