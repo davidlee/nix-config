@@ -41,7 +41,7 @@ greeter ─► river ─► ~/.config/river/init
                       └─ trap TERM → systemctl --user stop river-session.target; sleep until signalled
 river-session.target   BindsTo + Wants graphical-session.target; After graphical-session-pre.target
 orrery.service         PartOf + WantedBy river-session.target
-                       ExecStart = %h/dev/orrery/scripts/session   (orrery's SBCL and env)
+                       ExecStart = %h/dev/orrery/.worktrees/stable/scripts/session   (orrery's SBCL and env)
                        Restart=always, RestartSec=1; [Unit] StartLimitIntervalSec=0
 autostart units        as under umbriel, via graphical-session.target
 ```
@@ -54,8 +54,10 @@ autostart units        as under umbriel, via graphical-session.target
   session debugger hook sees it (orrery `774737e`).
 - Where orrery's SBCL comes from (open): proposed, orrery's flake exports its
   SBCL with orrery's Lisp libraries as a package, and this flake takes orrery
-  as an input for that package only. The unit loads the live checkout in
-  `~/dev/orrery`, not a store copy, so a restart picks up edits.
+  as an input for that package only. The unit runs the `stable` worktree
+  (`~/dev/orrery/.worktrees/stable`), not a store copy. The `stable` branch
+  moves forward only to commits that passed tests, and development never edits
+  that worktree. So each restart runs the latest stable code.
 - Session identity: river's `XDG_CURRENT_DESKTOP`. This touches ISS-001
   (identity hard-coded to niri); settle the two together.
 - argen stays available as the fallback WM.
@@ -71,7 +73,8 @@ serves as orrery's live check. Its findings feed this item.
 
 `~/.config/river/init` now runs orrery under that loop:
 
-- orrery from `~/dev/orrery/.worktrees/session-wm` until that branch merges.
+- orrery from `~/dev/orrery/.worktrees/session-wm` until that branch merges
+  (since repointed to `stable`; see below).
 - Tools: `nix build <orrery>#dev-tools` (out-link
   `~/.local/state/orrery/tools`, a GC root) on `PATH`, plus the env its flake
   declares (`dev-tools.passthru.devEnv.env`, via `nix eval --apply`), minus
@@ -129,8 +132,14 @@ Verified live (2026-12-06, the second boot): `river-session.target`,
 `graphical-session.target` and `emacs.service` are active, `WAYLAND_DISPLAY`
 is river's, and the user manager has no failed units.
 
-Next (the user's plan): run orrery from `~/dev/orrery/.worktrees/stable`
-instead of `session-wm`.
+Repointed (2026-12-06): the init runs `~/dev/orrery/.worktrees/stable`
+(`ba0f3e4`, the IMP-005 merge; its `flake.nix` is the same as session-wm's).
+The init was replaced by a new file, not edited in place: the running shell
+still reads its old file. The path is read once per river session, so the
+change takes effect at the next river login. After that, each orrery restart
+(`(orrery:stop)`) runs stable's current code. The tools and env
+(`<orrery>#dev-tools`) are also built once per river session, so a change to
+stable's flake needs a river restart.
 
 Checked: headless river, `systemctl` and `dbus-update-activation-environment`
 stubbed, river SIGKILLed after orrery connected. orrery exits 1, the loop

@@ -7,7 +7,9 @@
 # argen when orrery's tools fail to build. IMP-077 replaces this loop with a
 # supervised user unit.
 
-orrery=$HOME/dev/orrery/.worktrees/session-wm # until session-wm merges to main
+# stable moves forward only to commits that passed tests; development never
+# edits it. Each restart (e.g. (orrery:stop) from SLY) runs its current code.
+orrery=$HOME/dev/orrery/.worktrees/stable
 state=${XDG_STATE_HOME:-$HOME/.local/state}/orrery
 mkdir -p "$state"
 exec >>"$state/session.log" 2>&1
