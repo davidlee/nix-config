@@ -25,9 +25,9 @@
 
 ;;;; slynk, when run as the session WM (scripts/session.lisp → orrery:main).
 ;;;; Loaded from SLY instead, slynk is already here and this does nothing.
-;;;; The path is the SLY your Emacs loads (M-: (locate-library "sly")); it is
-;;;; a store path, so it goes stale when Emacs's packages update.
+;;;; $XDG_DATA_HOME/sly links to the SLY your Emacs loads (Home Manager,
+;;;; flakes features/editor/emacs.nix), so this slynk matches it across updates.
 (unless (find-package "SLYNK")
-  (asdf:load-asd #p"/nix/store/w4fqj04qcyryxzqgwqcpa0z35kqxay6f-emacs-packages-deps/share/emacs/site-lisp/elpa/sly-20261028.112/slynk/slynk.asd")
+  (asdf:load-asd (uiop:xdg-data-home "sly/slynk/slynk.asd"))
   (asdf:load-system "slynk")
   (uiop:symbol-call '#:slynk '#:create-server :port 4008 :dont-close t))

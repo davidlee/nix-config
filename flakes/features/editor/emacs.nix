@@ -74,6 +74,18 @@
         Requisite = ["graphical-session.target"];
         ConditionEnvironment = "!XDG_CURRENT_DESKTOP=ewm";
       };
+
+      # $XDG_DATA_HOME/sly: the SLY this Emacs loads, at a path that survives
+      # package updates. A Lisp image outside Emacs (orrery's session init)
+      # loads sly/slynk/slynk.asd from here, so its slynk matches SLY's.
+      xdg.dataFile.sly.source = pkgs.runCommand "sly-of-emacs" {} ''
+        set -- ${emacs.deps}/share/emacs/site-lisp/elpa/sly-*
+        [ $# -eq 1 ] && [ -f "$1/slynk/slynk.asd" ] || {
+          echo "expected one sly-*/slynk/slynk.asd in emacs deps, found: $*" >&2
+          exit 1
+        }
+        ln -s "$1" $out
+      '';
     };
   };
 }
