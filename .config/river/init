@@ -4,9 +4,8 @@
 # Bare boot for flakes:IMP-077: orrery (~/dev/orrery) as the WM under a plain
 # restart loop. If orrery exits, river runs on with no WM and no key works;
 # the loop starts a new orrery, which takes over the windows. Falls back to
-# argen when orrery's tools fail to build. Not yet wired: umbriel's autostart
-# (noctalia, vicinae server, 1password, signal). IMP-077 replaces this loop
-# with a supervised user unit.
+# argen when orrery's tools fail to build. IMP-077 replaces this loop with a
+# supervised user unit.
 
 orrery=$HOME/dev/orrery/.worktrees/session-wm # until session-wm merges to main
 state=${XDG_STATE_HOME:-$HOME/.local/state}/orrery
@@ -21,6 +20,13 @@ echo "== river session $(date -Is)"
 # (e.g. UMBRIEL_SOCKET) don't linger. river sends SIGTERM on exit; the shell
 # runs the trap once the WM in the foreground has exited (it does when river
 # ends), and the EXIT trap stops the target.
+#
+# Session identity is river's own (CPT-001), overriding the system-wide
+# `umbriel` (features/desktop/core/wayland.nix, ISS-001). There is no
+# river-portals.conf, so portals use portals.conf (`common`: wlr for
+# screencast and screenshot; river has wlr-screencopy and ext-image-copy).
+# Set before the daemons below and orrery start, so they inherit it.
+export XDG_CURRENT_DESKTOP=river XDG_SESSION_DESKTOP=river
 vars="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME XCURSOR_SIZE"
 # A target left active by a session that ended without the trap (its init
 # killed) would make the start below a no-op, with its units bound to a dead

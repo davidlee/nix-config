@@ -138,13 +138,21 @@ ends, the trap calls `systemctl --user stop --no-block river-session.target`,
 and no init is left. shellcheck clean.
 
 Open:
-- Session identity is still `umbriel` (`features/desktop/core/wayland.nix`
-  sets `XDG_CURRENT_DESKTOP`/`XDG_SESSION_DESKTOP` system-wide). The river
-  session publishes that, so portals use umbriel's config. Settle with ISS-001.
-- umbriel starts noctalia, the vicinae server, 1password and signal itself,
-  from `~/.config/umbriel/config.toml` `[general] autostart`, and publishes
-  that file's `[environment]` table (`ELECTRON_OZONE_PLATFORM_HINT`,
-  `SDL_VIDEODRIVER`, ...) to the user manager. River's session does neither.
-  These could move to units and `environment.d` and be shared by both
-  sessions.
+- Session identity: the init exports `XDG_CURRENT_DESKTOP` and
+  `XDG_SESSION_DESKTOP` as `river`, overriding the system-wide `umbriel` for
+  this session only (CPT-001). river's `.desktop` file has no `DesktopNames`,
+  so `river` is our choice. There is no `river-portals.conf`, so portals read
+  `portals.conf` (`common`: wlr screencast/screenshot, luciole file chooser).
+  river 0.5.2 has wlr-screencopy and ext-image-copy-capture. `xdg.nix` notes
+  that `river` must stay out of its `desktops` list. ISS-001 (removing the
+  global) stays open.
+- Autostart: the user added noctalia, `vicinae server --replace` and
+  `1password --silent` to the init, before the orrery tools' env. signal is
+  not in it (umbriel's list has it).
+- Environment: umbriel's `[environment]` table differs from the system-wide
+  variables only in `ELECTRON_OZONE_PLATFORM_HINT` (`wayland` vs `auto`, which
+  picks wayland in a Wayland session). Nothing to add.
+- Unverified: noctalia reads `XDG_CURRENT_DESKTOP` and has umbriel IPC. Under
+  `river` it should take its generic path; check the bar's workspace and
+  window widgets at the next login.
 - orrery.service, which would replace the loop.

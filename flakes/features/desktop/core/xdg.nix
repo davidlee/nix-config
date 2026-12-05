@@ -14,6 +14,9 @@
   # sections in their upstream flake modules and `umbriel` in the upstream
   # module the `compositor.umbriel` record imports (../../compositor.nix);
   # mkMerge adds the key to those without disturbing what they set.
+  #
+  # `river` is absent on purpose: a section here would shadow `common`, whose
+  # wlr screencast/screenshot the river session needs.
   desktops = ["common" "kde" "niri" "sway" "mango" "umbriel"];
 
   # Plasma's file dialog (KIO/KFileWidget), not Dolphin — but it reads
