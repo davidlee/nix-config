@@ -202,6 +202,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # A river WM in Common Lisp (features/compositor.nix). Taken for its
+    # `river` package only: the pinned river orrery is built against, which
+    # the river session runs, so the two cannot drift (IMP-077).
+    orrery = {
+      url = "github:davidlee/orrery";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     lem = {
       url = "github:lem-project/lem";
       inputs = {

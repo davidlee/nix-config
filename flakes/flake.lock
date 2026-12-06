@@ -6266,6 +6266,26 @@
         "type": "github"
       }
     },
+    "orrery": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796528970,
+        "narHash": "sha256-XdVA4RoF71jO3bbGv63cWZzlN3yxs0/Yh1jNa7F0zHk=",
+        "owner": "davidlee",
+        "repo": "orrery",
+        "rev": "941a049fedf071f92374779b2722a9f6ef0bf68a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "davidlee",
+        "repo": "orrery",
+        "type": "github"
+      }
+    },
     "oubliette": {
       "inputs": {
         "llm-agents": "llm-agents_6",
@@ -6582,6 +6602,7 @@
         "nixpkgs": "nixpkgs_62",
         "nixpkgs-home": "nixpkgs-home",
         "noctalia": "noctalia",
+        "orrery": "orrery",
         "panopticon": "panopticon_2",
         "quotient": "quotient_2",
         "satan": "satan_2",

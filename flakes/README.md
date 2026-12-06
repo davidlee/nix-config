@@ -143,7 +143,7 @@ sources instead, so an edit lands without a push and a re-lock:
 
 ```
 tree_override   agents/, emacs/                       in this repo, always present
-dev_override    emskin fleet goad malebolge           ~/dev/<input>, where checked out
+dev_override    emskin fleet goad malebolge orrery    ~/dev/<input>, where checked out
                 panopticon quotient satan satan-attrd
                 screwtape
                 fleet: $FLAKES_FLEET (default /srv/fleet)

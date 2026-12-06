@@ -165,3 +165,38 @@ Open:
   `river` it should take its generic path; check the bar's workspace and
   window widgets at the next login.
 - orrery.service, which would replace the loop.
+
+### river pinned to main (2026-12-06)
+
+Why: orrery (`IMP-062`) publishes its contexts as workspaces over
+`river-workspace-v1`, which only river main has. river re-exports them as
+`ext-workspace-v1`, which Noctalia's bar reads.
+
+Built: one pin, in orrery's flake (`river` binding: main `f2be3c4`,
+`0.6.0-dev`, plus the `river-workspace-v1.xml` upstream does not install).
+orrery now exports it as `packages.<system>.river` (orrery `941a049`). This
+flake takes orrery as an input (`github:davidlee/orrery`, nixpkgs follows ours;
+listed in `bin/dev-checkouts`), and the river feature
+(`features/compositor.nix`) installs and registers that package as the session.
+To re-pin: change orrery's flake, push, `nix flake update orrery` here.
+
+Pushing orrery: its `origin/main` was 142 commits behind. jj refused the push:
+five doctrine commits had committer `JJ_EMPTY_STRING` (made where jj had no
+user). Rewritten with `jj metaedit --force-rewrite` (trees unchanged);
+`stable` moved to `7431764`, and the stable worktree's detached HEAD was
+repointed there with `update-ref` (same tree, clean).
+
+Protocol XML (checked): the session's orrery takes `WAYLAND_PROTOCOL_DIRS`
+from `<stable>#dev-tools.passthru.devEnv.env` (the init's `nix eval`), which
+names orrery's river. The host's river and that one are the same store path
+(`vyc5xbvl…-river-0.6.0-dev`). They can differ only if the input's lock and
+stable diverge, or orrery's own nixpkgs lock moves away from ours.
+
+Verified: the built river prints `0.6.0-dev +xwayland`;
+`share/river-protocols/stable/` has `river-workspace-v1.xml`; the Sleipnir
+toplevel evaluates (locked and with local overrides); `features`,
+`factories`, `host-meta`, `isolation` and `bin/dev-checkouts-test` pass.
+
+Not yet verified (needs `system-switch` and a river login): `river -version`
+in the session, and Noctalia's bar showing one pill per orrery context, which
+switches on click.

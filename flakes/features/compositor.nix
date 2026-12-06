@@ -123,12 +123,25 @@ _: [
   # umbriel-session.target does for umbriel. The greeter launches river, not
   # systemd, so the init script starts the target and stops it when river
   # sends it SIGTERM on exit (IMP-077).
+  #
+  # river is orrery's (an untagged main): orrery publishes its contexts over
+  # river-workspace-v1, which 0.5.2 lacks; river re-exports them as
+  # ext-workspace-v1 for Noctalia's bar. orrery's flake holds the one pin, so
+  # the compositor and orrery's protocol bindings (~/.config/river/init:
+  # devEnv's WAYLAND_PROTOCOL_DIRS) come from the same river. A re-pin there
+  # reaches the session at the next lock of the orrery input.
   {
     name = "river";
     requires = ["desktop.core"];
-    nixos = {pkgs, ...}: {
-      environment.systemPackages = [pkgs.river];
-      services.displayManager.sessionPackages = [pkgs.river];
+    nixos = {
+      inputs,
+      pkgs,
+      ...
+    }: let
+      inherit (inputs.orrery.packages.${pkgs.stdenv.hostPlatform.system}) river;
+    in {
+      environment.systemPackages = [river];
+      services.displayManager.sessionPackages = [river];
     };
     homeManager = _: {
       systemd.user.targets.river-session.Unit = {
