@@ -14,6 +14,7 @@
 ;;;; keys (orrery IMP-070).
 
 (define-shell-commands
+  (start-ghostty "ghostty" "Start a terminal, ghostty.")
   (start-kitty "kitty" "Start a terminal, kitty.")
   (toggle-vicinae "vicinae toggle" "Show vicinae's launcher, or hide it.")
   (toggle-launcher "noctalia msg panel-toggle launcher" "Toggle noctalia's launcher.")
@@ -39,7 +40,8 @@
   (rescue-terminal "systemd-run --user --scope --slice=session.slice --quiet kitty --class emergency-htop -o initial_window_width=120c -o initial_window_height=40c -e htop"
                    "htop in session.slice, which oom.nix protects from app.slice hogs."))
 
-(bind "Super+Return" 'start-kitty)            ; replaces the foot binding
+(bind "Super+Return" 'start-ghostty)
+(bind "Super+k" 'start-kitty)
 (bind "Super+space" 'toggle-vicinae)
 (bind "Super+Alt+space" 'toggle-launcher)
 (bind "Super+z" 'toggle-clipboard)

@@ -4,7 +4,7 @@
 # Bare boot for flakes:IMP-077: orrery (~/dev/orrery) as the WM under a plain
 # restart loop. If orrery exits, river runs on with no WM and no key works;
 # the loop starts a new orrery, which takes over the windows. Falls back to
-# argen when orrery's tools fail to build. IMP-077 replaces this loop with a
+# argen when orrery's tools never built. IMP-077 replaces this loop with a
 # supervised user unit.
 
 # stable moves forward only to commits that passed tests; development never
@@ -29,7 +29,10 @@ echo "== river session $(date -Is)"
 # screencast and screenshot; river has wlr-screencopy and ext-image-copy).
 # Set before the daemons below and orrery start, so they inherit it.
 export XDG_CURRENT_DESKTOP=river XDG_SESSION_DESKTOP=river
-vars="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME XCURSOR_SIZE"
+# orrery's control socket (orrery SL-011): orrery listens here, and `orrery`
+# (orrery-cli) in any client or unit finds it here. Same as orrery's default.
+export ORRERY_SOCKET="$XDG_RUNTIME_DIR/orrery-$WAYLAND_DISPLAY.sock"
+vars="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME XCURSOR_SIZE ORRERY_SOCKET"
 # A target left active by a session that ended without the trap (its init
 # killed) would make the start below a no-op, with its units bound to a dead
 # display. Stop it, and them, first.
@@ -57,18 +60,17 @@ vicinae server --replace &
 # orrery's SBCL and the env its flake declares (devEnv.env), minus
 # FONTCONFIG_FILE: that pins one font for jails, and every client orrery
 # spawns would inherit it. The out-link keeps the tools from being collected.
+# Built at the first start and again after each failed start: stable's flake
+# moves (e.g. a new Lisp dependency), and old tools fail to load newer code.
+# Sets tools and exports only on success.
 # shellcheck disable=SC2016 # the --apply expression is Nix, not shell
-if ! {
-	tools=$(nix build --print-out-paths -o "$state/tools" "$orrery#dev-tools") &&
-		exports=$(nix eval --raw "$orrery#dev-tools.passthru.devEnv.env" --apply '
+build_tools() {
+	t=$(nix build --print-out-paths -o "$state/tools" "$orrery#dev-tools") &&
+		e=$(nix eval --raw "$orrery#dev-tools.passthru.devEnv.env" --apply '
       env: builtins.concatStringsSep "\n" (map (k: "export ${k}=\"${env.${k}}\"")
-        (builtins.attrNames (removeAttrs env ["FONTCONFIG_FILE"])))')
-}; then
-	argen
-	exit
-fi
-eval "$exports"
-export PATH="$tools/bin:$PATH"
+        (builtins.attrNames (removeAttrs env ["FONTCONFIG_FILE"])))') &&
+		tools=$t exports=$e
+}
 
 # daemons
 
@@ -78,10 +80,26 @@ export ORRERY_SLYNK_PORT=4008
 
 # Restart orrery while river lives. A river that crashes sends no SIGTERM, so
 # check its pid (this script's parent): restarting against a dead display only
-# spins.
+# spins. A clean exit ((orrery:stop)) restarts on the same tools; a failure
+# rebuilds them first. A failed build falls back to the last tools, or to argen
+# if none built. Each start gets a fresh env, so names dropped from devEnv don't
+# linger.
+tools='' status=1
 while kill -0 "$PPID" 2>/dev/null; do
+	if [ "$status" -ne 0 ] && ! build_tools; then
+		[ -n "$tools" ] || {
+			argen
+			exit
+		}
+		echo "== orrery tools: build failed; reusing $tools"
+	fi
 	echo "== orrery start $(date -Is)"
-	"$orrery/scripts/session"
-	printf '\n== orrery exit %s %s\n' $? "$(date -Is)" # orrery's last line may lack a newline
+	(
+		eval "$exports"
+		PATH="$tools/bin:$PATH"
+		exec "$orrery/scripts/session"
+	)
+	status=$?
+	printf '\n== orrery exit %s %s\n' "$status" "$(date -Is)" # orrery's last line may lack a newline
 	sleep 1
 done
