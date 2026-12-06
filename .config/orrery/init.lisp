@@ -9,9 +9,66 @@
 
 
 (in-package #:orrery) ; eval in context
-;; keymap
-(bind "Super+space" (lambda () (spawn "vicinae toggle")))
-(bind "Super+Return" (lambda () (spawn "kitty")))  ; replaces the foot binding
+;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
+;;;; already has the media, brightness, lock, display power and screenshot
+;;;; keys (orrery IMP-070).
+
+(define-shell-commands
+  (start-kitty "kitty" "Start a terminal, kitty.")
+  (toggle-vicinae "vicinae toggle" "Show vicinae's launcher, or hide it.")
+  (toggle-launcher "noctalia msg panel-toggle launcher" "Toggle noctalia's launcher.")
+  (toggle-clipboard "noctalia msg panel-toggle clipboard" "Toggle noctalia's clipboard history.")
+  (open-session-panel "noctalia msg panel-open session" "Open noctalia's session panel.")
+  (toggle-settings "noctalia msg settings-toggle" "Toggle noctalia's settings.")
+  (toggle-wallpaper "noctalia msg panel-toggle wallpaper" "Toggle noctalia's wallpaper panel.")
+  (toggle-control-center "noctalia msg panel-toggle control-center" "Toggle noctalia's control centre.")
+  (toggle-notifications "noctalia msg panel-toggle control-center notifications"
+                        "Toggle noctalia's notifications.")
+  (toggle-dnd "noctalia msg notification-dnd-toggle" "Toggle do-not-disturb.")
+  (reset-mic-volume "noctalia msg mic-volume-set 100" "Set the microphone volume to 100%.")
+  (toggle-audio-sink "~/.config/umbriel/scripts/toggle-audio-sink"
+                     "Switch the default sink between speakers and headphones.")
+  (toggle-dictation "~/.local/bin/dictate toggle" "Start or stop streaming dictation.")
+  (annotate-area "~/.config/umbriel/scripts/screenshot area"
+                 "Capture a region and annotate it in satty.")
+  (annotate-screen "~/.config/umbriel/scripts/screenshot screen"
+                   "Capture the screen and annotate it in satty.")
+  (show-clock "ghostty --title=CLOCK -e clock-rs --fmt \"%d %b\" -c \"#ff7700\""
+              "Open a clock window.")
+  (toggle-quick-terminal "ghostty +toggle-quick-terminal" "Toggle ghostty's quick terminal.")
+  (rescue-terminal "systemd-run --user --scope --slice=session.slice --quiet kitty --class emergency-htop -o initial_window_width=120c -o initial_window_height=40c -e htop"
+                   "htop in session.slice, which oom.nix protects from app.slice hogs."))
+
+(bind "Super+Return" 'start-kitty)            ; replaces the foot binding
+(bind "Super+space" 'toggle-vicinae)
+(bind "Super+Alt+space" 'toggle-launcher)
+(bind "Super+z" 'toggle-clipboard)
+(bind "Ctrl+Alt+Delete" 'open-session-panel)
+(bind "Super+Ctrl+comma" 'toggle-settings)
+(bind "Super+y" 'toggle-wallpaper)
+(bind "Super+l" 'toggle-control-center)
+(bind "Super+u" 'toggle-notifications)
+(bind "Super+Shift+u" 'toggle-dnd)
+(bind "Super+Ctrl+m" 'reset-mic-volume)
+(bind "Super+backslash" 'toggle-audio-sink)
+(bind "F9" 'toggle-dictation)
+(bind "F10" 'annotate-area)
+(bind "Ctrl+F10" 'annotate-screen)
+(bind "Ctrl+Alt+Shift+l" 'show-clock)
+(bind "Ctrl+Shift+grave" 'toggle-quick-terminal)
+(bind "Super+Ctrl+Delete" 'rescue-terminal)
+(bind "Super+q" 'close-window)
+(bind "Super+Shift+e" 'exit-session)
+
+;; Contexts by number, as umbriel's workspaces: Super+N switches, Super+Shift+N
+;; moves the focused window there (you stay). Lambdas until orrery IMP-019
+;; gives bindings arguments. FOCUSED-WINDOW is internal: MOVE-WINDOW takes the
+;; window before the destination, so a destination alone cannot be passed.
+(loop for n from 1 to 9
+      do (let ((n n))
+           (bind (format nil "Super+~D" n) (lambda () (switch-context n)))
+           (bind (format nil "Super+Shift+~D" n)
+                 (lambda () (move-window (orrery.commands::focused-window) n)))))
 
 ;;;; RESIZE-MODE
 
