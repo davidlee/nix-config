@@ -1,8 +1,11 @@
 ;;;; SLY:  (load "~/.config/orrery/init.lisp")
 
 ;; shutup with redefinition warnings
-(handler-bind ((sb-kernel:redefinition-warning #'muffle-warning))
-  (asdf:load-system "orrery"))
+;; Only from SLY: as the session WM, orrery is already loaded, and reloading
+;; it in a live session can stall river (orrery ISS-003).
+(unless (find-package "ORRERY")
+  (handler-bind ((sb-kernel:redefinition-warning #'muffle-warning))
+    (asdf:load-system "orrery")))
 
 
 (in-package #:orrery) ; eval in context

@@ -65,6 +65,10 @@ export PATH="$tools/bin:$PATH"
 
 # daemons
 
+# orrery starts slynk on this port (localhost) before anything else, so Emacs
+# can attach even when the WM hangs (orrery IMP-061).
+export ORRERY_SLYNK_PORT=4008
+
 # Restart orrery while river lives. A river that crashes sends no SIGTERM, so
 # check its pid (this script's parent): restarting against a dead display only
 # spins.
