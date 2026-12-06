@@ -59,6 +59,9 @@
 (bind "Super+Ctrl+Delete" 'rescue-terminal)
 (bind "Super+q" 'close-window)
 (bind "Super+Shift+e" 'exit-session)
+;; Reload: STOP ends orrery; river/init's restart loop starts a fresh one from
+;; ~/dev/orrery/.worktrees/stable, with its current code and this file.
+(bind "Super+Ctrl+Shift+r" 'stop)
 
 ;; Contexts by number, as umbriel's workspaces: Super+N switches, Super+Shift+N
 ;; moves the focused window there (you stay). Lambdas until orrery IMP-019
