@@ -43,7 +43,14 @@ trap 'exit' TERM HUP INT
 systemctl --user start --no-block river-session.target
 
 # session dependencies
-noctalia &
+# noctalia waits for orrery: river closes layer surfaces mapped while no WM
+# has bound river_layer_shell_v1, and noctalia does not recreate them, so a
+# noctalia started first (before orrery's tools build) has no bar or
+# wallpaper. orrery logs "orrery: managing" once its globals are bound.
+{
+	tail -n0 -F "$state/session.log" | grep -q -m1 '^orrery: managing'
+	exec noctalia
+} &
 vicinae server --replace &
 1password --silent &
 

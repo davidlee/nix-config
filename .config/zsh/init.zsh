@@ -17,6 +17,7 @@ setopt extended_glob
 setopt glob_dots
 setopt HIST_REDUCE_BLANKS
 setopt BEEP
+setopt INTERACTIVE_COMMENTS
 
 unsetopt FLOW_CONTROL
 

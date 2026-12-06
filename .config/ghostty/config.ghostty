@@ -85,7 +85,8 @@ shell-integration = zsh
 # Fonts
 #
 
-font-family="Hasklug Nerd Font"
+# Hasklug Nerd Font
+font-family="Iosevka Nerd Font"
 font-size=14
 font-feature=+liga
 
