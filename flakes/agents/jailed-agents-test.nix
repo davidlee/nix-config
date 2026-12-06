@@ -662,6 +662,8 @@ in
       grep -Fq -- 'GIT_SSH_COMMAND' "$spec"
       refute grep -Fq -- 'GIT_SSH_COMMAND' ${sshPushAllowed}/bin/jailed-zsh
       grep -Fq -- 'GIT_AUTHOR_NAME' "$spec"
+      grep -Fq -- 'JJ_USER' "$spec"
+      grep -Fq -- 'JJ_EMAIL' "$spec"
       grep -Fq -- "'Jailed agent'" "$spec"
       grep -Fq -- 'jailed-agent@localhost' "$spec"
       grep -Fq -- "'Test author'" ${customIdentity}/bin/jailed-zsh

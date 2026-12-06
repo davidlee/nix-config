@@ -331,13 +331,17 @@
     lib.optional (home != null) (jail.combinators.persist-home home)
     ++ lib.optional profiles.${p}.network jail.combinators.network;
 
-  # Sandbox-originated commits are visually distinct
+  # Sandbox-originated commits are visually distinct. jj ignores the GIT_*
+  # names and has one user for author and committer alike: without JJ_USER
+  # and JJ_EMAIL its commits carry no identity, and push refuses them.
   gitIdentityOptions = c:
     with c; [
       (set-env "GIT_AUTHOR_NAME" gitIdentity.authorName)
       (set-env "GIT_AUTHOR_EMAIL" gitIdentity.authorEmail)
       (set-env "GIT_COMMITTER_NAME" gitIdentity.committerName)
       (set-env "GIT_COMMITTER_EMAIL" gitIdentity.committerEmail)
+      (set-env "JJ_USER" gitIdentity.authorName)
+      (set-env "JJ_EMAIL" gitIdentity.authorEmail)
     ];
 
   # Block git push over SSH
