@@ -28,6 +28,13 @@
       # reset on hang; reset_method is left at auto so amdgpu picks the mode
       # supported by Navi 48 (RDNA4).
       "amdgpu.gpu_recovery=1"
+
+      # No GPU runtime PM. With the monitor (DP-3) powered off, the card
+      # runtime-suspends within seconds, and powering the monitor back on
+      # does not wake it: no hotplug, and the screen stays dark until a VT
+      # switch forces a modeset (reproduced 2026-12-06; once cost a forced
+      # reboot). Costs a few watts while no display is connected.
+      "amdgpu.runpm=0"
     ];
 
     blacklistedKernelModules = [
