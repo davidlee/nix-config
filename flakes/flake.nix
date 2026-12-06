@@ -202,9 +202,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # A river WM in Common Lisp (features/compositor.nix). Taken for its
-    # `river` package only: the pinned river orrery is built against, which
-    # the river session runs, so the two cannot drift (IMP-077).
+    # A river WM in Common Lisp (features/compositor.nix). Taken for two
+    # packages: `river`, the pinned river orrery is built against, which the
+    # river session runs, so the two cannot drift (IMP-077); and `orrery-cli`,
+    # the control socket's client.
     orrery = {
       url = "github:davidlee/orrery";
       inputs.nixpkgs.follows = "nixpkgs";

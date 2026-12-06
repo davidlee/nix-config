@@ -143,7 +143,15 @@ _: [
       environment.systemPackages = [river];
       services.displayManager.sessionPackages = [river];
     };
-    homeManager = _: {
+    homeManager = {
+      inputs,
+      pkgs,
+      ...
+    }: {
+      # `orrery`, the client for orrery's control socket (orrery SL-011):
+      # pickers pipe through it, e.g. `orrery contexts | noctalia dmenu |
+      # orrery switch-context -`. river init exports ORRERY_SOCKET.
+      home.packages = [inputs.orrery.packages.${pkgs.stdenv.hostPlatform.system}.orrery-cli];
       systemd.user.targets.river-session.Unit = {
         Description = "River compositor session";
         Documentation = ["man:systemd.special(7)"];

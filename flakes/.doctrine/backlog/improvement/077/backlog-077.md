@@ -200,3 +200,41 @@ toplevel evaluates (locked and with local overrides); `features`,
 Not yet verified (needs `system-switch` and a river login): `river -version`
 in the session, and Noctalia's bar showing one pill per orrery context, which
 switches on click.
+
+### Tools rebuilt after a failed start (2026-12-06)
+
+Why: orrery failed to start after its reload key. stable had moved to
+orrery `SL-011`, which adds the `com.inuoe.jzon` Lisp library. The init built
+the tools once per river session, so the restarted orrery loaded new code with
+the old SBCL, which has no jzon. It failed before slynk or any key binding, and
+the loop retried about once a second. Stopgap (another session): a user-wide
+ASDF entry, `~/.config/common-lisp/source-registry.conf.d/90-orrery-jzon-bridge.conf`,
+naming jzon and its dependencies in the store. Delete it after the next river
+login.
+
+Built (`~/.config/river/init`, home repo): `build_tools` runs before the
+first orrery start and after each start that exits non-zero. A clean exit
+(`(orrery:stop)`) restarts on the same tools (the user's choice: no rebuild on
+every restart). In the jzon case, the first start on new code fails and the
+next one runs on rebuilt tools. A failed build logs
+`== orrery tools: build failed; reusing <path>` and keeps the last good tools
+(the out-link is only moved on success); with no tools yet, it runs argen as
+before. orrery runs in a subshell that evals the exports, so names removed from
+`devEnv` do not persist between starts. Installed by rename: the running
+session's shell keeps reading the old file, so this takes effect at the next
+river login. orrery.service should keep the same behaviour (rebuild when the last
+start failed). Untested sketch: `ExecStopPost` sees `$EXIT_STATUS` and can
+mark a failure; `ExecStartPre` rebuilds when the mark exists.
+
+Checked: shellcheck clean. The loop, with a stub session exiting 0, 0, 1, 0,
+builds before the first start and after the failure only. `build_tools` against stable takes 2.1 s (nothing
+to build). A failed build leaves `tools` and `exports` unchanged. The new
+tools' SBCL loads jzon from the store with the bridge hidden.
+
+Found (evidence): orrery's env leaks into the clients it spawns, so terminals
+in the session have `CL_SOURCE_REGISTRY`, `LD_LIBRARY_PATH` and
+`WAYLAND_PROTOCOL_DIRS`. Running a dev-tools SBCL from such a terminal fails:
+its wrapper prepends its registry to the inherited one, and ASDF stops with
+`Only one inherited configuration allowed`. orrery should remove its own
+env vars before it spawns clients (orrery-side; the `LD_LIBRARY_PATH` concern
+above is the same issue).
