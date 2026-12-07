@@ -6,11 +6,11 @@
         "nixpkgs-stable": "nixpkgs-stable"
       },
       "locked": {
-        "lastModified": 1796225253,
-        "narHash": "sha256-tc+8x7zRb+FsdXtrMsxxzPWIT1r/UCZINW+Rh/STkIQ=",
+        "lastModified": 1796624274,
+        "narHash": "sha256-oT7pY/W7CEqzih5Av1Eu/TyfHP75JCXXBpGdfS/ZVjk=",
         "owner": "nix-community",
         "repo": "emacs-overlay",
-        "rev": "2568b95f46c243b2ffb6cd48c8f5f70284d02b6b",
+        "rev": "79ed10bc8bdec639418fdbd2b3c81751ebbbd6a7",
         "type": "github"
       },
       "original": {
@@ -45,11 +45,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795990480,
-        "narHash": "sha256-/6RwquuI3T0mp/D2tC775MT84SxJqV0zUXkmJoOdRN8=",
+        "lastModified": 1796379998,
+        "narHash": "sha256-hvJzul3y1ak7c9G8s6qAM68OV2wN2P2Pi1cZsvgtZQ8=",
         "ref": "refs/heads/master",
-        "rev": "3e836e81c12a313d4deab5f9dfb5622242b02b4f",
-        "revCount": 1272,
+        "rev": "d3cb0077f600f6207e1cad37f2d730ba8cb26e31",
+        "revCount": 1273,
         "type": "git",
         "url": "https://codeberg.org/ezemtsov/ewm"
       },
@@ -112,11 +112,11 @@
     },
     "nixpkgs-stable": {
       "locked": {
-        "lastModified": 1796098639,
-        "narHash": "sha256-1y2szwdr6vwZPJjJIPUh8pK+OFvCTaKpjpRpqIEb+dA=",
+        "lastModified": 1796497007,
+        "narHash": "sha256-OLXAYm7X3o5DT6GcQrD/RzZ5EzR1gPrAja/KVTvVoYI=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "8c5f4a7eea85fbc561588082cbc4da65305f3cda",
+        "rev": "3c1b4aef12b6d7161428c0a4caf721a9ebc69277",
         "type": "github"
       },
       "original": {
