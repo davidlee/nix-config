@@ -770,6 +770,11 @@ in
       for probe in "$full" "$bare"; do
         grep -Fq -- '--setenv SCCACHE_SERVER_UDS /tmp/sccache.sock' "$probe"
       done
+      # SHELL names the jail's login shell: unset, a program that starts the
+      # user's shell (foot) reads /etc/passwd's nologin and exits at once.
+      for probe in "$full" "$bare"; do
+        grep -Fq -- '--setenv SHELL ${pkgs.zsh}/bin/zsh' "$probe"
+      done
       for marker in -git-guarded doctrine GIT_SSH_COMMAND GIT_AUTHOR_NAME; do
         refute grep -Fq -- "$marker" "$bare"
       done

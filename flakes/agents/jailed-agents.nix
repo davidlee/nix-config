@@ -376,6 +376,10 @@
       # host-stable path would be silently ignored. Inert for non-claude agents,
       # and a bad value only falls back to auto-detection — it cannot hard-break.
       (set-env "CLAUDE_CODE_SHELL" "${pkgs.bashInteractive}/bin/bash")
+      # The jail login shell, named. Unset, a program that starts the user's
+      # shell (foot, a multiplexer) reads /etc/passwd, which in the jail names
+      # nologin, and exits at once. CLAUDE_CODE_SHELL, above, outranks it.
+      (set-env "SHELL" "${pkgs.zsh}/bin/zsh")
       # Package-manager caches in the project, not the persisted home.
       (set-env "UV_CACHE_DIR" ".uv-cache")
       # sccache's server runs the compiler. Its default address, TCP
