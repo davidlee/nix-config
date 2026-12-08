@@ -975,10 +975,15 @@ On the first switch systemd itself refuses the unit at credential setup
 up credentials: No such file or directory"), before the launcher runs.
 The switch reports a failed `llm-gateway` unit; the new generation is active.
 That is expected. `just gateway-credentials` (with no argument, every provider's
-1Password item: deepseek, openrouter, fireworks, typesafe; name the ones a
-host has otherwise) clears the start limit those
+1Password item: deepseek, openrouter, fireworks, typesafe, gemini, minimax;
+name the ones a host has otherwise) clears the start limit those
 failures hit, restarts the service, and returns once the gateway's socket
 exists (it gives up after 90 s, naming `systemctl status llm-gateway`).
+The same holds after a switch that adds a provider: the gateway is down until
+its credential is written. A connection to the relay meanwhile fails the
+relay's dependency on the gateway, and enough of them stop the relay socket
+(`trigger-limit-hit`, ECONNREFUSED on port 4000). So the restart then starts
+the relay socket again if it is not active, as "Relay restart" above says.
 
 ```bash
 just system-switch          # llm-gateway.service fails: no credential yet (expected)

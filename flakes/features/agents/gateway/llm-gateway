@@ -56,6 +56,8 @@ CHATGPT_PYTHON = sys.executable  # the gateway's Python, which has LiteLLM
 CHATGPT_TOKEN_DIR = "/var/lib/llm-gateway/chatgpt"
 
 SERVICE_USER = "llm-gateway"
+# The socket-activated relay to the gateway (features/agents/gateway.nix)
+RELAY = f"{SERVICE_USER}-relay"
 # How long `credentials` waits for the restarted gateway's socket; LiteLLM
 # takes ~25 s to start.
 READY_TIMEOUT = 90
@@ -421,12 +423,34 @@ def restart(host, done="credentials written"):
         if attempt:
             host.sleep(READY_INTERVAL)
         if host.spawn(["sudo", "test", "-S", host.config.socket]).wait() == 0:
-            return 0
+            return restore_relay(host, done)
     return fail(
         host,
         f"{done}, but {host.config.socket} did not appear within {READY_TIMEOUT} s; see systemctl status {unit}",
         code=1,
     )
+
+
+def restore_relay(host, done):
+    """Start the relay's socket again if systemd stopped it: while the
+    gateway could not start, every connection failed the relay's dependency
+    on it until the socket hit its trigger limit, so nothing listens on the
+    relay port though the gateway is back. README "Relay restart": start the
+    socket only with its service stopped, and never the service itself."""
+    socket = f"{RELAY}.socket"
+    if host.spawn(["systemctl", "is-active", "--quiet", socket]).wait() == 0:
+        return 0
+    host.spawn(["sudo", "systemctl", "stop", f"{RELAY}.service"]).wait()
+    host.spawn(
+        ["sudo", "systemctl", "reset-failed", f"{RELAY}.service", socket]
+    ).wait()  # best effort, as for the gateway
+    if host.spawn(["sudo", "systemctl", "start", socket]).wait() != 0:
+        return fail(
+            host,
+            f"{done}, but systemctl start {socket} failed; see systemctl status {socket}",
+            code=1,
+        )
+    return 0
 
 
 if __name__ == "__main__":
