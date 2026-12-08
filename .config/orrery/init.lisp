@@ -7,8 +7,27 @@
   (handler-bind ((sb-kernel:redefinition-warning #'muffle-warning))
     (asdf:load-system "orrery")))
 
+(load "~/dev/orrery/src/commands/commands.lisp") ;; load default binds
 
 (in-package #:orrery) ; eval in context
+
+(defcommand toggle-share ()
+  "The container the selection stands for: side by side, or stacked."
+  (let ((*rules* '(share-h share-v)))
+    (cycle-rule)))
+
+;; A container already in another rule (master-stack, overlay, tabbed) goes to
+;; share-h first, then toggles. Same for the root:
+;;   (defcommand toggle-root-share () (let ((*rules* '(share-h share-v))) (cycle-root-rule)))
+
+;; A scrolling strip of third-width columns at the root (orrery SL-020). Width
+;; is a param of the strip's root, not a global default; it stays with the
+;; root's run-h entry when the root's rule is cycled away and back.
+(defcommand strip ()
+  "Make the current cell's root a strip of columns a third of the screen wide."
+  (set-rule 'run-h :root)
+  (edit-tree (current-cell) (lambda (tree) (tree-set-param tree :root :width 1/3))))
+
 ;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
 ;;;; already has the media, brightness, lock, display power and screenshot
 ;;;; keys (orrery IMP-070).
@@ -16,6 +35,7 @@
 (define-shell-commands
   (start-ghostty "ghostty" "Start a terminal, ghostty.")
   (start-kitty "kitty" "Start a terminal, kitty.")
+  (start-firefox "firefox" "Start a browser, firefox.")
   (toggle-vicinae "vicinae toggle" "Show vicinae's launcher, or hide it.")
   (toggle-launcher "noctalia msg panel-toggle launcher" "Toggle noctalia's launcher.")
   (toggle-clipboard "noctalia msg panel-toggle clipboard" "Toggle noctalia's clipboard history.")
@@ -36,36 +56,53 @@
                    "Capture the screen and annotate it in satty.")
   (show-clock "ghostty --title=CLOCK -e clock-rs --fmt \"%d %b\" -c \"#ff7700\""
               "Open a clock window.")
-  (toggle-quick-terminal "ghostty +toggle-quick-terminal" "Toggle ghostty's quick terminal.")
+  (toggle-quick-terminal "ghostty +toggle-quick-terminal"
+                         "Toggle ghostty's quick terminal.")
   (rescue-terminal "systemd-run --user --scope --slice=session.slice --quiet kitty --class emergency-htop -o initial_window_width=120c -o initial_window_height=40c -e htop"
-                   "htop in session.slice, which oom.nix protects from app.slice hogs."))
+                   "htop in session.slice, which oom.nix protects from app.slice hogs.")
+  ;; Pickers over orrery's control socket (orrery SL-011).
+  (pick-context "orrery contexts | noctalia dmenu | orrery switch-context -"
+                "Pick a context in noctalia and switch to it.")
+  (pick-window "orrery windows | noctalia dmenu | orrery attach-window -"
+               "Pick a window in noctalia and attach it to the current context."))
 
+(bind "Ctrl+Alt+Delete" 'open-session-panel)
+(bind "Ctrl+Shift+grave" 'toggle-quick-terminal)
+
+(bind "Super+Ctrl+Delete" 'rescue-terminal)
 (bind "Super+Return" 'start-ghostty)
-(bind "Super+k" 'start-kitty)
+(bind "Super+Shift+Return" 'start-firefox)
 (bind "Super+space" 'toggle-vicinae)
 (bind "Super+Alt+space" 'toggle-launcher)
-(bind "Super+z" 'toggle-clipboard)
-(bind "Ctrl+Alt+Delete" 'open-session-panel)
+
 (bind "Super+Ctrl+comma" 'toggle-settings)
-(bind "Super+y" 'toggle-wallpaper)
-(bind "Super+l" 'toggle-control-center)
-(bind "Super+u" 'toggle-notifications)
+(bind "Super+Home" 'focus-previous)
+(bind "Super+End" 'focus-next)
 (bind "Super+Shift+u" 'toggle-dnd)
 (bind "Super+Ctrl+m" 'reset-mic-volume)
 (bind "Super+backslash" 'toggle-audio-sink)
 (bind "F9" 'toggle-dictation)
 (bind "F10" 'annotate-area)
 (bind "Ctrl+F10" 'annotate-screen)
-(bind "Ctrl+Alt+Shift+l" 'show-clock)
-(bind "Ctrl+Shift+grave" 'toggle-quick-terminal)
-(bind "Super+Ctrl+Delete" 'rescue-terminal)
-(bind "Super+q" 'close-window)
-(bind "Super+Shift+e" 'exit-session)
-;; Reload: STOP ends orrery; river/init's restart loop starts a fresh one from
-;; ~/dev/orrery/.worktrees/stable, with its current code and this file.
-(bind "Super+Ctrl+Shift+r" 'stop)
 
-;; Contexts by number, as umbriel's workspaces: Super+N switches, Super+Shift+N
+(bind "Ctrl+Alt+Shift+l" 'show-clock)
+(bind "Super+l" 'toggle-control-center)
+(bind "Super+Shift+j" 'pick-window)
+(bind "Super+j" 'pick-context)
+(bind "Super+y" 'toggle-wallpaper)
+(bind "Super+u" 'toggle-notifications)
+
+(bind "Super+Ctrl+Shift+r" 'stop) ;; restart intact from .worktrees/stable
+(bind "Super+t" 'toggle-share)
+(bind "Super+Shift+s" 'strip)
+(bind "Super+Shift+e" 'exit-session)
+(bind "Super+p" 'shape-mode)
+
+(bind "Super+q" 'close-window)
+(bind "Super+k" 'start-kitty)
+(bind "Super+c" 'toggle-clipboard)
+
+;; Contexts by number, as workspaces: Super+N switches, Super+Shift+N
 ;; moves the focused window there (you stay). Lambdas until orrery IMP-019
 ;; gives bindings arguments. FOCUSED-WINDOW is internal: MOVE-WINDOW takes the
 ;; window before the destination, so a destination alone cannot be passed.
@@ -75,7 +112,53 @@
            (bind (format nil "Super+Shift+~D" n)
                  (lambda () (move-window (orrery.commands::focused-window) n)))))
 
-;;;; RESIZE-MODE
+;; Raise or run, as umbriel's apps.toml: cycle an app's windows in a stable
+;; order, or start it. Lambdas until orrery IMP-019.
+(loop for (key app-id command)
+        in '(("Ctrl+Alt+Shift+grave" "emacs" "emacsclient -n -c")
+             ("Super+apostrophe" "com.mitchellh.ghostty" "ghostty")
+             ("Ctrl+Alt+Shift+b" "firefox-devedition" "firefox")
+             ("Super+semicolon" "kitty" "kitty")
+             ("Ctrl+Alt+Shift+e" "org.kde.dolphin" "dolphin")
+             ("Super+Ctrl+Alt+Shift+e" "dev.noctalia.luciole" "luciole")
+             ("Super+e" "io.github.lgse.Strata" "strata"))
+      do (let ((app-id app-id) (command command))
+           (bind key (lambda () (raise-or-run app-id command)))))
+
+;;;; Introspection, from SLY: (show-tree) for the current context, (show-tree 5)
+;;;; for the fifth. Rule, params and weight per container; app id, title and
+;;;; id per window; * marks the focused window. Read-only; runs on the WM
+;;;; thread through CALL-IN-WM, so it is safe off it.
+
+(defun tree-lines (item &optional (depth 0) (weight 1))
+  "Indented lines for ITEM, a container or a window, DEPTH deep."
+  (let ((pad (make-string (* 2 depth) :initial-element #\Space))
+        (w (if (= weight 1) "" (format nil "  ×~a" weight))))
+    (if (orrery.model::container-p item)
+        (cons (format nil "~a~(~a~)~@[ ~s~]~a" pad (orrery.model::container-rule item)
+                      (orrery.model::rule-params item) w)
+              (loop for child in (orrery.model::container-children item)
+                    append (tree-lines (orrery.model::child-item child) (1+ depth)
+                                       (orrery.model::child-weight child))))
+        (list (format nil "~a~:[ ~;*~]~a  ~s  ~a~a" pad
+                      (eq item (orrery.commands::focused-window))
+                      (window-app-id item) (window-title item) (window-id item) w)))))
+
+(defun show-tree (&optional position)
+  "Print the tree of the context at 1-based POSITION, the current one by default."
+  (format t "~{~a~%~}"
+          (call-in-wm
+           (lambda ()
+             (let* ((context (if position
+                                 (nth (1- position) (context-sequence *wm*))
+                                 (current-context)))
+                    (cell (context-cell context)))
+               (list* (format nil "context ~a  camera ~a  floats ~a"
+                              (context-id context)
+                              (orrery.model::camera-x (cell-camera cell))
+                              (length (cell-floating cell)))
+                      (tree-lines (cell-tree cell)))))))
+  (values))
 
 (defparameter *services*
   '("noctalia"
