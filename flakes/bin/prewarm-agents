@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Build the jails' agent CLIs at an llm-agents revision before any lock takes
+# it. Every project's direnv evaluates dev-envs against the in-tree agents
+# flake, so a bump that lands unbuilt (codex, mostly) compiles in all of them
+# at once. Prewarmed, the bump is a store hit.
+#
+#   prewarm-agents [<rev>]   build <rev> (default: upstream HEAD) and record it
+#   prewarm-agents ref       the flake ref for upgrade to lock: the recorded rev
+#                            while agents' lock has not taken it, else upstream
+#                            HEAD, prewarmed first
+#
+# The candidate lock is a side file: `nix flake update --output-lock-file`
+# leaves agents/flake.lock alone. `update`, not `lock`: `lock --override-input`
+# keeps the old lock's nested nodes (llm-agents' nixpkgs), which changes every
+# derivation and misses the numtide cache. The package set is the agents
+# library's own (`fromLlmAgents`: the local zerostack and dirge never move with
+# llm-agents), so it needs no list here. The out-link roots the
+# build against GC until the next prewarm replaces it.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+agents=$repo/agents
+url=github:numtide/llm-agents.nix
+state=${XDG_STATE_HOME:-$HOME/.local/state}/prewarm-agents
+
+say() { printf 'prewarm-agents: %s\n' "$1" >&2; }
+
+head_rev() { nix flake metadata --refresh --json "$url" | jq -r .locked.rev; }
+
+locked_rev() { jq -r '.nodes[.nodes.root.inputs["llm-agents"]].locked.rev' "$agents/flake.lock"; }
+
+# The old record goes before the build, so a failed build leaves none.
+prewarm() { # <rev>
+  local rev=$1 sys drvs
+  mkdir -p "$state"
+  rm -f "$state/rev"
+  nix flake update llm-agents --flake "path:$agents" --override-input llm-agents "$url/$rev" \
+    --output-lock-file "$state/flake.lock"
+  sys=$(nix config show system)
+  mapfile -t drvs < <(nix eval --json "path:$agents#lib.$sys" --reference-lock-file "$state/flake.lock" \
+    --no-write-lock-file --apply 'l: map (p: p.drvPath + "^*") (builtins.attrValues (l.mkJailedAgents {}).fromLlmAgents)' |
+    jq -r '.[]')
+  nix build --out-link "$state/gcroot" "${drvs[@]}"
+  echo "$rev" >"$state/rev"
+  say "built llm-agents $rev"
+}
+
+case ${1:-} in
+'')
+  rev=$(head_rev)
+  prewarm "$rev"
+  echo "$rev"
+  ;;
+ref)
+  if [[ -f $state/rev && $(<"$state/rev") != "$(locked_rev)" ]]; then
+    rev=$(<"$state/rev")
+  else
+    rev=$(head_rev)
+    prewarm "$rev"
+  fi
+  echo "$url/$rev"
+  ;;
+*)
+  if [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
+    echo "usage: prewarm-agents [<rev> | ref]" >&2
+    exit 2
+  fi
+  prewarm "$1"
+  echo "$1"
+  ;;
+esac

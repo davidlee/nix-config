@@ -78,7 +78,9 @@
     tuba
 
     # screenshots
-    (flameshot.override {enableWlrSupport = true;})
+
+    # (flameshot.override {enableWlrSupport = true;})
+    flameshot
     grim
     shotman
     slurp

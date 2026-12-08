@@ -70,7 +70,15 @@
   # expose sibling agents as depth-guarded sub-agents (see `subagents`).
   # Values are lazy: `attrNames` (used for `subagents = "all"` resolution)
   # does not force them, so an unreferenced zerostack/dirge never builds.
-  agentsByName = {
+  agentsByName =
+    fromLlmAgents
+    // {
+      inherit zerostack;
+      inherit dirge;
+    };
+
+  # The agents an llm-agents bump moves: what bin/prewarm-agents builds.
+  fromLlmAgents = {
     inherit pi;
     inherit crush;
     inherit opencode;
@@ -78,8 +86,6 @@
     inherit codex;
     gemini = gemini-cli;
     inherit eca;
-    inherit zerostack;
-    inherit dirge;
   };
 
   commonPkgs = with pkgs; [
@@ -780,4 +786,6 @@ in
     # jails (same nixpkgs/llm-agents pin). Lets the host devShell pull
     # `unjailed.pi` etc. without separately wiring llm-agents.
     unjailed = agentsByName;
+    # The subset an llm-agents bump moves (bin/prewarm-agents).
+    inherit fromLlmAgents;
   }

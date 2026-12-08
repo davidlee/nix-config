@@ -33,7 +33,15 @@ cat >"$work/bin/just" <<'EOF'
 echo "just $*" >>"$LOG"
 [[ " $* " != *" ${FAKE_JUST_FAIL:-none} "* ]]
 EOF
-chmod +x "$work/bin/nix" "$work/bin/just"
+# prewarm-agents is tested on its own (prewarm-agents-test); here it only
+# answers the ref upgrade locks llm-agents to
+cat >"$work/bin/prewarm-agents" <<'EOF2'
+#!/usr/bin/env bash
+echo "prewarm-agents $*" >>"$LOG"
+[[ -z ${FAKE_PREWARM_FAIL:-} ]] || exit 1
+echo github:numtide/llm-agents.nix/prewarmed
+EOF2
+chmod +x "$work/bin/nix" "$work/bin/just" "$work/bin/prewarm-agents"
 export PATH=$work/bin:$PATH
 
 # ---------------------------------------------------------------- harness
@@ -72,7 +80,7 @@ case_() {
     echo '{}' >"$sub/flake.nix"
   done
   mkdir -p "$flakes/bin" "$goad"
-  cp "$here"/{upgrade,room-bump,dev-checkouts} "$flakes/bin/"
+  cp "$here"/{upgrade,room-bump,dev-checkouts} "$work/bin/prewarm-agents" "$flakes/bin/"
   echo goad >"$goad/file"
   published "$home"
   published "$fleet"
@@ -97,7 +105,8 @@ case_ full
 up
 check 'full: succeeds' 0 "$rc"
 check 'full: each lock moves after what it locks is published, then verify, then switch' \
-  'nix agents 1: goad nixpkgs stable
+  'prewarm-agents ref
+nix agents 1: goad nixpkgs stable --override-input llm-agents github:numtide/llm-agents.nix/prewarmed
 nix emacs 2: goad nixpkgs stable
 nix dev-envs 3: goad nixpkgs stable
 nix fleet 4: goad nixpkgs stable
@@ -115,7 +124,8 @@ check 'full: reminds about the room' 1 "$(grep -c 'just update-room' <<<"$out" |
 case_ keep
 up --keep-nixpkgs
 check 'keep: succeeds' 0 "$rc"
-check 'keep: no lock moves nixpkgs or stable' 5 "$(grep -c ': goad$' "$LOG")"
+check 'keep: every lock moves' 5 "$(grep -c '^nix .*: goad' "$LOG")"
+check 'keep: no lock moves nixpkgs or stable' 0 "$(grep '^nix' "$LOG" | grep -cw 'nixpkgs\|stable' || true)"
 
 case_ dirty-root
 echo edit >>"$flakes/flake.lock"
@@ -142,6 +152,12 @@ check 'failed verify: fails' 1 "$rc"
 check 'failed verify: no switch' 0 "$(grep -c switch "$LOG" || true)"
 check 'failed verify: the root lock is not published' 4 "$(upstream "$home")"
 check 'failed verify: the root lock stays for inspection' 1 "$(git -C "$flakes" diff --name-only -- flake.lock | wc -l)"
+
+case_ cold
+FAKE_PREWARM_FAIL=1 up
+check 'failed prewarm: fails' 1 "$rc"
+check 'failed prewarm: no lock moves' 'prewarm-agents ref' "$(<"$LOG")"
+check 'failed prewarm: nothing is pushed' 1 "$(upstream "$goad")"
 
 case_ roomdown
 FAKE_JUST_FAIL='sync-room' up

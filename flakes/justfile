@@ -96,6 +96,7 @@ test:
   if [ "$(uname -s)" = Linux ]; then agents/outer-git-test; fi
   bin/room-bump-test
   bin/upgrade-test
+  bin/prewarm-agents-test
   bin/room-behind-test
   workarounds/check-test
   workarounds/last-good-test
@@ -236,6 +237,11 @@ darwin-switch host=host: (darwin-build host)
 # push, re-lock everything in dependency order, verify, switch (bin/upgrade)
 upgrade:
   bin/upgrade
+
+# The next upgrade locks the rev this builds (bin/prewarm-agents).
+# build the jails' agent CLIs at an llm-agents rev (default: HEAD), moving no lock
+prewarm-agents rev="":
+  bin/prewarm-agents {{rev}}
 
 # upgrade, leaving every lock's nixpkgs and stable where they are
 upgrade-keep-nixpkgs:

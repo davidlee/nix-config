@@ -7,7 +7,12 @@
 # A lock can only take what is published, and the root lock's copy of agents'
 # inputs beats agents/flake.lock even under --override-input, so order matters:
 #
-#   push checkouts ─> agents, emacs ─> dev-envs ─> fleet ─> root ─> verify ─> switch ─> sync room
+#   prewarm ─> push checkouts ─> agents, emacs ─> dev-envs ─> fleet ─> root ─> verify ─> switch ─> sync room
+#
+# agents' llm-agents moves only to a built rev (bin/prewarm-agents): the one
+# `just prewarm-agents` recorded, else upstream HEAD, built here first. Every
+# project's direnv reads that lock, so an unbuilt bump would compile codex in
+# each. The build comes before anything is pushed, so a failed one moves nothing.
 #
 # Each lock but the root's is committed alone and pushed as it moves. The root's
 # is committed after verify passes, so a bad bump stays in the working tree and
@@ -38,10 +43,11 @@ updatable() {
     | .key | select(IN($ARGS.positional[]) | not)' "$1" --args "${keep[@]}"
 }
 
-relock() { # <flake dir>
-  local inputs
-  mapfile -t inputs < <(updatable "$1/flake.lock")
-  (cd "$1" && nix flake update "${inputs[@]}")
+relock() { # <flake dir> [nix flake update args]
+  local dir=$1 inputs
+  shift
+  mapfile -t inputs < <(updatable "$dir/flake.lock")
+  (cd "$dir" && nix flake update "${inputs[@]}" "$@")
 }
 
 publish_lock() { # <flake dir> <commit message>
@@ -59,13 +65,17 @@ for dir in "$repo" "$repo/agents" "$repo/emacs" "$repo/dev-envs" "$fleet"; do
 done
 ((refused == 0)) || exit 1
 
+llm_agents=$("$repo/bin/prewarm-agents" ref)
+
 read -ra repos <<<"$("$repo/bin/dev-checkouts" repos)"
 for r in "${repos[@]}" "$repo"; do
   say "push $r"
   git -C "$r" push -q
 done
 
-for sub in agents emacs dev-envs; do
+relock "$repo/agents" --override-input llm-agents "$llm_agents"
+publish_lock "$repo/agents" "chore(agents): bump lock"
+for sub in emacs dev-envs; do
   relock "$repo/$sub"
   publish_lock "$repo/$sub" "chore($sub): bump lock"
 done

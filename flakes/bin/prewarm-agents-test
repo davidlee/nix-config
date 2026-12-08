@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Behaviour tests for prewarm-agents. A throwaway repo holds a copy of the
+# script and an agents lock; a fake `nix` on PATH answers what it is asked and
+# appends every call to one log. No network, no store.
+#
+#   ./prewarm-agents-test
+
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+head=$(printf 'h%.0s' {1..40})   # upstream HEAD
+locked=$(printf 'l%.0s' {1..40}) # agents' lock
+other=$(printf 'a%.0s' {1..40})  # an explicit rev
+
+mkdir -p "$work/fake"
+cat >"$work/fake/nix" <<'EOF'
+#!/usr/bin/env bash
+echo "nix $*" >>"$LOG"
+case "$1 $2" in
+"flake metadata") echo "{\"locked\":{\"rev\":\"$FAKE_HEAD\"}}" ;;
+"flake update")
+  while [ $# -gt 0 ]; do [ "$1" = --output-lock-file ] && echo '{}' >"$2"; shift; done ;;
+"config show") echo x86_64-linux ;;
+eval*) echo '["/nix/store/a.drv^*","/nix/store/b.drv^*"]' ;;
+build*) [ -z "${FAKE_BUILD_FAIL:-}" ] ;;
+*) echo "fake nix: unexpected $*" >&2; exit 9 ;;
+esac
+EOF
+chmod +x "$work/fake/nix"
+export PATH=$work/fake:$PATH FAKE_HEAD=$head
+
+# ---------------------------------------------------------------- harness
+
+failed=0
+
+check() { # <what> <expected> <actual>
+  if [ "$2" = "$3" ]; then
+    printf 'ok   %s\n' "$1"
+  else
+    printf 'FAIL %s\n       expected: %s\n       actual:   %s\n' "$1" "$2" "$3"
+    failed=1
+  fi
+}
+
+# case_ <name> — a fresh repo whose agents lock holds $locked; sets $repo,
+# $state and $LOG
+case_() {
+  repo=$work/$1/flakes
+  mkdir -p "$repo/bin" "$repo/agents"
+  cp "$here/prewarm-agents" "$repo/bin/"
+  printf '{"nodes":{"root":{"inputs":{"llm-agents":"llm-agents_2"}},"llm-agents_2":{"locked":{"rev":"%s"}}}}' \
+    "$locked" >"$repo/agents/flake.lock"
+  export XDG_STATE_HOME=$work/$1/state LOG=$work/$1/log
+  state=$XDG_STATE_HOME/prewarm-agents
+  : >"$LOG"
+}
+
+record() { mkdir -p "$state" && echo "$1" >"$state/rev"; }
+
+# pw [args] — run the copy; leaves $out (stdout) and $rc
+pw() {
+  rc=0
+  out=$("$repo/bin/prewarm-agents" "$@" 2>/dev/null) || rc=$?
+}
+
+built() { grep -c '^nix build' "$LOG" || true; }
+
+# ------------------------------------------------------------------ cases
+
+case_ head
+pw
+check 'no rev: succeeds' 0 "$rc"
+check 'no rev: prints upstream HEAD' "$head" "$out"
+check 'no rev: records upstream HEAD' "$head" "$(<"$state/rev")"
+check "no rev: locks a side file, never agents' own" 1 \
+  "$(grep -c -- "^nix flake update llm-agents --flake path:$repo/agents --override-input llm-agents github:numtide/llm-agents.nix/$head --output-lock-file $state/flake.lock" "$LOG")"
+check 'no rev: evaluates against the side lock' 1 \
+  "$(grep -c -- "--reference-lock-file $state/flake.lock" "$LOG")"
+check 'no rev: builds every evaluated drv, rooted in state' 1 \
+  "$(grep -c -- "^nix build --out-link $state/gcroot /nix/store/a.drv^\* /nix/store/b.drv^\*$" "$LOG")"
+
+case_ explicit
+pw "$other"
+check 'explicit rev: builds it' "$other" "$out"
+check 'explicit rev: never asks upstream' 0 "$(grep -c 'flake metadata' "$LOG" || true)"
+
+case_ broken
+record "$other"
+FAKE_BUILD_FAIL=1 pw
+check 'failed build: fails' 1 "$rc"
+check 'failed build: leaves no record' no "$([ -e "$state/rev" ] && echo yes || echo no)"
+
+case_ pending
+record "$other"
+pw ref
+check 'ref, recorded rev not yet locked: succeeds' 0 "$rc"
+check 'ref, recorded rev not yet locked: is the recorded rev' \
+  "github:numtide/llm-agents.nix/$other" "$out"
+check 'ref, recorded rev not yet locked: builds nothing' 0 "$(built)"
+
+case_ taken
+record "$locked"
+pw ref
+check 'ref, recorded rev already locked: prewarms HEAD' \
+  "github:numtide/llm-agents.nix/$head" "$out"
+check 'ref, recorded rev already locked: builds' 1 "$(built)"
+
+case_ none
+pw ref
+check 'ref, nothing recorded: prewarms HEAD' "github:numtide/llm-agents.nix/$head" "$out"
+
+case_ none-broken
+FAKE_BUILD_FAIL=1 pw ref
+check 'ref, failed build: fails' 1 "$rc"
+check 'ref, failed build: prints no ref' '' "$out"
+
+case_ usage
+pw bogus
+check 'bad argument: refused' 2 "$rc"
+check 'bad argument: nothing runs' '' "$(<"$LOG")"
+
+exit "$failed"
