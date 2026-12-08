@@ -28,6 +28,76 @@
   (set-rule 'run-h :root)
   (edit-tree (current-cell) (lambda (tree) (tree-set-param tree :root :width 1/3))))
 
+;;;; Accordion (orrery IDE-021), a prototype: the container's focused child
+;;;; fills it while its siblings fold to strips — those before it above, those
+;;;; after it below, so child order reads top to bottom (xmonad's concertina,
+;;;; not i3's stacking). Geometry only: orrery has no strip chrome yet, so a
+;;;; folded window is resized to its strip and what shows in it is window
+;;;; content. Params, both settable from SLY on the root container:
+;;;;   :strip-height 28   how tall a strip is, in pixels
+;;;;   :fold :hide       leave each strip's band empty instead of the window
+;;;; Two limits found by looking at it (notes.md, 2026-12-09):
+;;;;   - the leaf step insets every tile by 7 a side (inner-gap 8, reserved
+;;;;     ring 3), so a strip under 15 leaves no area and its window is hidden:
+;;;;     :strip-height 14 is :fold :hide by accident;
+;;;;   - a tile does not trim its window. River draws a window at the size its
+;;;;     client committed, asks the client to shrink and waits 100 ms, so a
+;;;;     client that refuses a 14px proposal paints over its neighbours and
+;;;;     z-order decides the seam. That is what makes the fold look wrong, and
+;;;;     only a clip (set_clip_box), which orrery does not send, trims it.
+;;;; The traits make it vertical (directional focus, edge moves) and
+;;;; transparent (one child, and it collapses — IDE-021's question 3).
+;;;; A rule needs nothing private: PLACEMENT, MAKE-RULE-TRAITS, RULE-TRAITS and
+;;;; *RULES* are all exported, so this is a config rule in the public surface.
+;;;; What DEC-223's rules kind adds is shape — a name, a stability mark, a
+;;;; contract — not the ability.
+
+(defun accordion (children params rect active)
+  "CHILDREN in RECT as a concertina around ACTIVE: a strip per folded child,
+:strip-height high, those before ACTIVE above it and those after below; ACTIVE
+takes the rest. Too short to fold, the children share RECT equally instead.
+:fold :hide leaves each strip's band empty."
+  (let* ((count (length children))
+         (index (or (position active children :test #'eq) 0))
+         (strip (min (getf params :strip-height 28)
+                     (floor (rect-height rect) (1+ count)))))
+    (if (not (plusp strip))
+        (share-v children params rect active)
+        (let ((x (rect-x rect))
+              (top (rect-y rect))
+              (bottom (+ (rect-y rect) (rect-height rect)))
+              (across (rect-width rect))
+              (open (- (rect-height rect) (* (1- count) strip)))
+              (shown (not (eq (getf params :fold) :hide))))
+          (loop for child in children
+                for i from 0
+                for open-p = (= i index)
+                collect (placement
+                         (cond (open-p (rect x (+ top (* index strip))
+                                             across open))
+                               ((< i index)
+                                (rect x (+ top (* i strip)) across strip))
+                               (t (rect x (- bottom (* (- count i) strip))
+                                        across strip)))
+                         (or open-p shown)))))))
+
+(unless (member 'accordion *rules*)
+  (setf *rules* (append *rules* '(accordion))))
+
+(setf (rule-traits 'accordion)
+      (make-rule-traits :axis :vertical :transparent-p t))
+
+;; Both go through call-in-wm so they are safe from SLY as well as from a key:
+;; a rule write is a tree write, and the WM thread owns the tree (ADR-002).
+(defcommand fold ()
+  "Fold the container the selection stands for into a concertina. Cycle the
+container's rule (Super+w) to leave it."
+  (call-in-wm (lambda () (set-rule 'accordion))))
+
+(defcommand fold-root ()
+  "Fold the current cell's root into a concertina."
+  (call-in-wm (lambda () (set-rule 'accordion :root))))
+
 ;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
 ;;;; already has the media, brightness, lock, display power and screenshot
 ;;;; keys (orrery IMP-070).
