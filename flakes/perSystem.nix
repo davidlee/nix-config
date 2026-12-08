@@ -61,7 +61,8 @@ in {
         # The fake OpenRouter gateway-test serves on loopback. The sandbox has
         # its own network namespace, so a fixed port cannot collide there.
         fakePort = 18471;
-        onFake = m: m // {params = (m.params or {}) // {api_base = "http://127.0.0.1:${toString fakePort}/v1";};};
+        onFakeAt = path: m: m // {params = (m.params or {}) // {api_base = "http://127.0.0.1:${toString fakePort}${path}";};};
+        onFake = onFakeAt "/v1";
         # unmapped, so its cost can only come from the provider (DEC-064)
         reported = proxy.defaults.models."openrouter/~z-ai/glm-latest";
 
@@ -142,22 +143,29 @@ in {
           LLM_GATEWAY_FAKE_PORT = toString fakePort;
           LLM_GATEWAY_FAKE_CONFIG = proxy.configDir {
             models = {};
-            extraModels = lib.mapAttrs (_: onFake) {
-              inherit reported;
-              # LiteLLM strips the api_base's /v1 and appends /v1/systemone
-              "typesafe/jev-1.14.0" = proxy.defaults.models."typesafe/jev-1.14.0";
-              # the subscription, priced in params: one mapped, one not
-              inherit (proxy.defaults.models) "chatgpt/gpt-6.1-sol" "chatgpt/gpt-6.1-terra";
-              # never requested: its params try to replace its model and key
-              override = {
-                model = "openrouter/local/override";
-                provider = "openrouter";
-                params = {
-                  api_key = "sk-test-not-a-secret";
-                  model = "openrouter/elsewhere";
+            extraModels =
+              lib.mapAttrs (_: onFake) {
+                inherit reported;
+                # LiteLLM strips the api_base's /v1 and appends /v1/systemone
+                "typesafe/jev-1.14.0" = proxy.defaults.models."typesafe/jev-1.14.0";
+                # the subscription, priced in params: one mapped, one not
+                inherit (proxy.defaults.models) "chatgpt/gpt-6.1-sol" "chatgpt/gpt-6.1-terra";
+                # Google AI Studio: standard and Flex, priced in params
+                inherit (proxy.defaults.models) "gemini/gemini-4-neon" "gemini/gemini-4-neon-flex";
+                # never requested: its params try to replace its model and key
+                override = {
+                  model = "openrouter/local/override";
+                  provider = "openrouter";
+                  params = {
+                    api_key = "sk-test-not-a-secret";
+                    model = "openrouter/elsewhere";
+                  };
                 };
+              }
+              // lib.mapAttrs (_: onFakeAt "/minimax/v1") {
+                # MiniMax, apart from OpenRouter's path: it reports no cost
+                inherit (proxy.defaults.models) "minimax/MiniMax-M4";
               };
-            };
           };
         } ''
           # the sandbox points SSL_CERT_FILE at a missing file, and LiteLLM

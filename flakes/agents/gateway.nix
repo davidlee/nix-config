@@ -83,23 +83,141 @@ rec {
     # per million tokens), so a key's budget still bounds it.
     chatgpt = id: let
       m = openaiModels.${id};
-      perToken = usd: usd / 1000000.0;
     in {
       model = "chatgpt/responses/${id}";
       provider = "chatgpt";
-      params =
-        (m.params or {})
-        // {
-          input_cost_per_token = perToken m.pi.cost.input;
-          output_cost_per_token = perToken m.pi.cost.output;
-          cache_read_input_token_cost = perToken m.pi.cost.cacheRead;
-        };
+      params = (m.params or {}) // pricedAt m.pi.cost;
       pi =
         m.pi
         // {
           reasoning = true;
           input = ["text" "image"];
           compat = openaiCompat;
+        };
+    };
+    # LiteLLM params charging a model at pi's cost (USD per million tokens),
+    # for one LiteLLM's packaged price map lacks or lists at no price
+    # (DEC-064): both prices set, so the build's map check skips it.
+    pricedAt = cost: let
+      perToken = usd: usd / 1000000.0;
+    in {
+      input_cost_per_token = perToken cost.input;
+      output_cost_per_token = perToken cost.output;
+      cache_read_input_token_cost = perToken cost.cacheRead;
+    };
+    # The same prices for requests a service tier serves: LiteLLM's
+    # <key>_<tier>, chosen by the tier the provider reports serving.
+    pricedAtTier = tier: cost: let
+      standard = pricedAt cost;
+    in
+      builtins.listToAttrs (map (key: {
+        name = "${key}_${tier}";
+        value = standard.${key};
+      }) (builtins.attrNames standard));
+    # Google AI Studio, LiteLLM's gemini provider. `pi` is pi 1.8.0's
+    # built-in google entry for the model, with the compat of its
+    # github-copilot completions entry for the same model. LiteLLM 1.108.0
+    # maps reasoning_effort low/medium/high to Gemini 3+'s thinkingLevel and
+    # refuses xhigh, so xhigh is not offered. Not in 1.108.0's price map:
+    # priced at pi's cost.
+    gemini = id: pi: {
+      model = "gemini/${id}";
+      provider = "gemini";
+      params = pricedAt pi.cost;
+      pi =
+        pi
+        // {
+          reasoning = true;
+          input = ["text" "image"];
+          thinkingLevelMap = {
+            off = null;
+            minimal = null;
+            low = "low";
+            medium = "medium";
+            high = "high";
+            xhigh = null;
+            max = null;
+          };
+          compat = {
+            supportsStore = false;
+            supportsDeveloperRole = false;
+            supportsStrictMode = true;
+            supportsReasoningEffort = true;
+            maxTokensField = "max_tokens";
+            thinkingFormat = "openai";
+          };
+        };
+    };
+    # The Flex tier of a gemini model, for unattended runs: half the price,
+    # slower, and refused when Google lacks capacity. LiteLLM sends
+    # serviceTier and charges by the tier Google reports serving
+    # (x-gemini-service-tier), so a request served at standard is charged in
+    # full. pi's cost stays at standard for the same reason: the
+    # satan-runner's ceiling reads it, and must never under-count (DEC-057).
+    geminiFlex = id: pi: let
+      standard = gemini id pi;
+    in
+      standard
+      // {
+        params =
+          standard.params
+          // {service_tier = "flex";}
+          // pricedAtTier "flex" (builtins.mapAttrs (_: usd: usd / 2.0) pi.cost);
+        pi = standard.pi // {name = "${pi.name} Flex";};
+      };
+    neon = {
+      name = "Gemini 4 Neon";
+      contextWindow = 1048576;
+      maxTokens = 65536;
+      cost = {
+        input = 3;
+        output = 15;
+        cacheRead = 0.15;
+        cacheWrite = 0;
+      };
+    };
+    # MiniMax's OpenAI-compatible API, LiteLLM's minimax provider. pi 1.8.0
+    # has no built-in M4 entry (its MiniMax entries use the Anthropic API),
+    # so `pi` is from MiniMax's docs (platform.minimax.io, 2026-12-09) with
+    # the compat of pi's Kimi entries, which share the reasoning protocol:
+    # reasoning_effort in; reasoning_content out, and sent back on assistant
+    # messages, which MiniMax requires across tool calls. Thinking cannot be
+    # switched off ("none" and thinking disabled are refused), and
+    # reasoning_split must be true, so the reasoning is not inlined as
+    # <think> tags. Not in LiteLLM 1.108.0's price map, which refuses
+    # reasoning_effort for an unmapped model unless allowed (DEC-074).
+    minimax = id: pi: {
+      model = "minimax/${id}";
+      provider = "minimax";
+      params =
+        pricedAt pi.cost
+        // {
+          reasoning_split = true;
+          allowed_openai_params = ["reasoning_effort"];
+        };
+      pi =
+        pi
+        // {
+          reasoning = true;
+          input = ["text" "image"];
+          thinkingLevelMap = {
+            off = null;
+            minimal = null;
+            low = "low";
+            medium = "medium";
+            high = "high";
+            xhigh = "xhigh";
+            max = "max";
+          };
+          compat = {
+            supportsStore = false;
+            supportsDeveloperRole = false;
+            supportsStrictMode = false;
+            supportsReasoningEffort = true;
+            maxTokensField = "max_completion_tokens";
+            thinkingFormat = "openai";
+            requiresReasoningContentOnAssistantMessages = true;
+          };
         };
     };
     # named <provider>/<id> (DEC-069)
@@ -146,6 +264,21 @@ rec {
             thinkingFormat = "deepseek";
             supportsStrictMode = true;
           };
+        };
+      };
+      "gemini/gemini-4-neon" = gemini "gemini-4-neon" neon;
+      "gemini/gemini-4-neon-flex" = geminiFlex "gemini-4-neon" neon;
+      # MiniMax's docs: 1M context, at most 262144 output tokens (131072
+      # recommended); no length tiers, no cache-write price
+      "minimax/MiniMax-M4" = minimax "MiniMax-M4" {
+        name = "MiniMax M4";
+        contextWindow = 1000000;
+        maxTokens = 262144;
+        cost = {
+          input = 0.8;
+          output = 3.1;
+          cacheRead = 0.05;
+          cacheWrite = 0;
         };
       };
       # in the packaged price map, flagged supports_reasoning: no params

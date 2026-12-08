@@ -50,6 +50,17 @@
         # by convention; confirm the item at rollout (SL-019 ASM-002)
         ref = "op://API_KEYS/TYPESAFE_API_KEY/credential";
       };
+      # Google AI Studio (billing-enabled project; no free tier for Neon)
+      gemini = {
+        env = "GEMINI_API_KEY";
+        # by convention; confirm the item at rollout
+        ref = "op://API_KEYS/GEMINI_API_KEY/credential";
+      };
+      # MiniMax's international API (api.minimax.io)
+      minimax = {
+        env = "MINIMAX_API_KEY";
+        ref = "op://API_KEYS/MINIMAX_API_KEY/credential";
+      };
       # the ChatGPT subscription: no key, `llm-gateway chatgpt-login`
       chatgpt = {};
     };

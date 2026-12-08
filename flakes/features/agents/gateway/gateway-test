@@ -12,7 +12,7 @@ Environment, set by the check:
   LLM_GATEWAY_SERVE         the launcher, llm-gateway-serve, PROVIDERS baked
   LLM_GATEWAY_TEST_CONFIG   config dir: production mapping + mock_response + `unpriced`
   LLM_GATEWAY_CONFIG        config dir: the production mapping, as served
-  LLM_GATEWAY_FAKE_CONFIG   config dir: models served by the fake OpenRouter
+  LLM_GATEWAY_FAKE_CONFIG   config dir: models served by the fake providers
   LLM_GATEWAY_FAKE_PORT     the loopback port the fake config names
   LLM_GATEWAY_REPORTS_COST  JSON list: the variables of cost-reporting providers
   LLM_GATEWAY_MODELS        JSON object: each agents/gateway.nix model -> its provider's key
@@ -64,6 +64,9 @@ REPORTED = "reported"  # an unmapped production OpenRouter model, on the fake
 # production ChatGPT subscription models, on the fake: one the price map
 # lists (at no price), one it lacks
 CHATGPT = ("chatgpt/gpt-6.1-sol", "chatgpt/gpt-6.1-terra")
+# production Gemini models on Google AI Studio, on the fake: standard, Flex
+GEMINI = ("gemini/gemini-4-neon", "gemini/gemini-4-neon-flex")
+MINIMAX = "minimax/MiniMax-M4"  # production, on the fake's /minimax/ path
 
 
 def model_list(config_dir):
@@ -1113,6 +1116,31 @@ FAKE_COST = 0.0123  # the cost the fake reports; no price map has it
 
 SYSTEMONE_USAGE = {"input_tokens": 1000, "output_tokens": 50}  # the fake's
 RESPONSES_USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
+GEMINI_USAGE = {
+    "promptTokenCount": 1000,
+    "candidatesTokenCount": 2000,
+    "totalTokenCount": 3000,
+}
+GEMINI_SIGNATURE = "ZmFrZS10aG91Z2h0LXNpZ25hdHVyZQ=="  # opaque, as Gemini's are
+MINIMAX_USAGE = {
+    "prompt_tokens": 1000,
+    "completion_tokens": 2000,
+    "total_tokens": 3000,
+    "prompt_tokens_details": {"cached_tokens": 400},
+}
+MINIMAX_REASONING = "the fake's reasoning"
+ECHO_TOOLS = [  # what pi offers: one function, echo
+    {
+        "type": "function",
+        "function": {
+            "name": "echo",
+            "parameters": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}},
+            },
+        },
+    }
+]
 
 
 class FakeUpstream:
@@ -1123,12 +1151,23 @@ class FakeUpstream:
     headers, body) and answers with SYSTEMONE_USAGE and one answer per question.
     ChatGPT's POST /v1/responses (IMP-035): records each request's headers and
     body and streams a response with RESPONSES_USAGE, as the backend always
-    does."""
+    does.
+    Google AI Studio's generateContent, streamed and not: records each
+    request body and answers with GEMINI_USAGE, a signed call of the first
+    tool when the request offers tools, and `gemini_tier` as the tier that
+    served it.
+    MiniMax's chat completions under /minimax/, streamed and not: records
+    each request body and answers with MINIMAX_REASONING as
+    reasoning_content, as reasoning_split returns it, and MINIMAX_USAGE,
+    which reports no cost."""
 
     def __init__(self, port):
         self.bodies = []  # chat completions
         self.systemone = []  # (headers, body) of each /v1/systemone request
         self.responses = []  # (headers, body) of each /v1/responses request
+        self.gemini = []  # each generateContent request body
+        self.gemini_tier = "standard"  # x-gemini-service-tier of its answers
+        self.minimax = []  # each MiniMax chat completion body
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -1138,6 +1177,23 @@ class FakeUpstream:
             def do_POST(self):
                 length = int(self.headers["Content-Length"])
                 body = json.loads(self.rfile.read(length))
+                if self.path.startswith("/minimax/"):
+                    fake.minimax.append(body)
+                    if body.get("stream"):
+                        self.reply(
+                            "text/event-stream",
+                            "".join(
+                                f"data: {json.dumps(c)}\n\n"
+                                for c in fake.minimax_chunks(body)
+                            )
+                            + "data: [DONE]\n\n",
+                        )
+                    else:
+                        self.reply(
+                            "application/json",
+                            json.dumps(fake.minimax_completion(body)),
+                        )
+                    return
                 if self.path == "/v1/systemone":
                     headers = {k.lower(): v for k, v in self.headers.items()}
                     fake.systemone.append((headers, body))
@@ -1165,6 +1221,20 @@ class FakeUpstream:
                         ),
                     )
                     return
+                if (
+                    ":generateContent" in self.path
+                    or ":streamGenerateContent" in self.path
+                ):
+                    fake.gemini.append(body)
+                    answer = json.dumps(fake.gemini_response(body))
+                    tier = {"x-gemini-service-tier": fake.gemini_tier}
+                    if ":streamGenerateContent" in self.path:
+                        self.reply(
+                            "text/event-stream", f"data: {answer}\n\n", headers=tier
+                        )
+                    else:
+                        self.reply("application/json", answer, headers=tier)
+                    return
                 fake.bodies.append(body)
                 if body.get("stream"):
                     self.reply(
@@ -1175,9 +1245,11 @@ class FakeUpstream:
                 else:
                     self.reply("application/json", json.dumps(fake.completion(body)))
 
-            def reply(self, content_type, text, status=200):
+            def reply(self, content_type, text, status=200, headers=None):
                 data = text.encode()
                 self.send_response(status)
+                for name, value in (headers or {}).items():
+                    self.send_header(name, value)
                 self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
@@ -1195,6 +1267,63 @@ class FakeUpstream:
         self.bodies.clear()
         self.systemone.clear()
         self.responses.clear()
+        self.gemini.clear()
+        self.gemini_tier = "standard"
+        self.minimax.clear()
+
+    def minimax_completion(self, body):
+        message = {
+            "role": "assistant",
+            "content": "OK",
+            "reasoning_content": MINIMAX_REASONING,
+        }
+        return {
+            **self.base(body, "chat.completion"),
+            "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
+            "usage": MINIMAX_USAGE,
+        }
+
+    def minimax_chunks(self, body):
+        def chunk(**fields):
+            return {**self.base(body, "chat.completion.chunk"), **fields}
+
+        thought = {"role": "assistant", "reasoning_content": MINIMAX_REASONING}
+        yield chunk(choices=[{"index": 0, "delta": thought, "finish_reason": None}])
+        yield chunk(
+            choices=[{"index": 0, "delta": {"content": "OK"}, "finish_reason": None}]
+        )
+        yield chunk(choices=[{"index": 0, "delta": {}, "finish_reason": "stop"}])
+        yield chunk(choices=[], usage=MINIMAX_USAGE)
+
+    @staticmethod
+    def gemini_response(body):
+        """A generateContent response: a signed call of the request's first
+        tool when it offers tools, text otherwise."""
+        tools = [
+            d
+            for t in body.get("tools") or ()
+            for d in t.get("functionDeclarations")
+            or t.get("function_declarations")
+            or ()
+        ]
+        if tools:
+            part = {
+                "functionCall": {"name": tools[0]["name"], "args": {"text": "hi"}},
+                "thoughtSignature": GEMINI_SIGNATURE,
+            }
+        else:
+            part = {"text": "OK"}
+        return {
+            "candidates": [
+                {
+                    "content": {"role": "model", "parts": [part]},
+                    "finishReason": "STOP",
+                    "index": 0,
+                }
+            ],
+            "usageMetadata": GEMINI_USAGE,
+            "modelVersion": "gemini-4-neon",
+        }
 
     @staticmethod
     def answer(body):
@@ -1526,6 +1655,186 @@ class ChatGPTTest(unittest.TestCase):
                 ("user", ["<system>\nBe brief.\n</system>"]),
             ],
         )
+
+
+class GeminiTest(unittest.TestCase):
+    """Gemini on Google AI Studio: reasoning_effort reaches it as Gemini 3+'s
+    thinkingLevel; only the -flex alias asks for the Flex tier; a request is
+    charged at the prices of the tier Google reports serving, so a Flex
+    request served at standard is charged in full (DEC-057); and a tool
+    call's thought signature survives the round trip pi makes with it."""
+
+    @staticmethod
+    def charge(params, tier):
+        """GEMINI_USAGE at a deployment's prices for `tier`."""
+        suffix = "" if tier == "standard" else f"_{tier}"
+        return (
+            GEMINI_USAGE["promptTokenCount"] * params[f"input_cost_per_token{suffix}"]
+            + GEMINI_USAGE["candidatesTokenCount"]
+            * params[f"output_cost_per_token{suffix}"]
+        )
+
+    def test_only_the_flex_alias_asks_for_flex(self):
+        gateway = fake()
+        key = issue("gemini-tier", models=list(GEMINI))
+        for model, asked in zip(GEMINI, (None, "flex")):
+            for stream in (False, True):
+                with self.subTest(model=model, stream=stream):
+                    gateway.upstream.reset()
+                    response = chat(
+                        key,
+                        model=model,
+                        via=gateway.client,
+                        stream=stream,
+                        reasoning_effort="high",
+                    )
+                    self.assertEqual(response.status_code, 200, response.text)
+                    [body] = gateway.upstream.gemini
+                    self.assertEqual(body.get("serviceTier"), asked)
+                    self.assertEqual(
+                        body["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+                        "high",
+                    )
+
+    def test_flex_is_priced_at_half_of_standard(self):
+        standard = deployment(PRODUCTION_CONFIG, GEMINI[0])
+        flex = deployment(PRODUCTION_CONFIG, GEMINI[1])
+        for price in (
+            "input_cost_per_token",
+            "output_cost_per_token",
+            "cache_read_input_token_cost",
+        ):
+            with self.subTest(price=price):
+                self.assertEqual(flex[price], standard[price])
+                self.assertAlmostEqual(
+                    flex[f"{price}_flex"] * 2, standard[price], places=15
+                )
+
+    def test_charged_at_the_tier_google_served(self):
+        gateway = fake()
+        for model, served in (
+            (GEMINI[0], "standard"),
+            (GEMINI[1], "flex"),
+            (GEMINI[1], "standard"),
+        ):
+            alias = f"gemini-{model.rsplit('/', 1)[1]}-served-{served}"
+            key = issue(alias, models=[model])
+            params = deployment(PRODUCTION_CONFIG, model)
+            for stream in (False, True):
+                with self.subTest(model=model, served=served, stream=stream):
+                    gateway.upstream.reset()
+                    gateway.upstream.gemini_tier = served
+                    before = spent(alias)
+                    response = chat(key, model=model, via=gateway.client, stream=stream)
+                    self.assertEqual(response.status_code, 200, response.text)
+                    assert_spend_rose_by(alias, before, self.charge(params, served))
+
+    def test_thought_signature_survives_a_tool_call_round_trip(self):
+        gateway = fake()
+        key = issue("gemini-tools", models=[GEMINI[0]])
+        first = chat(key, model=GEMINI[0], via=gateway.client, tools=ECHO_TOOLS)
+        self.assertEqual(first.status_code, 200, first.text)
+        [call] = first.json()["choices"][0]["message"]["tool_calls"]
+        messages = [
+            *HI,
+            {"role": "assistant", "content": None, "tool_calls": [call]},
+            {"role": "tool", "tool_call_id": call["id"], "content": "hi"},
+        ]
+        gateway.upstream.reset()
+        second = chat(
+            key,
+            model=GEMINI[0],
+            via=gateway.client,
+            tools=ECHO_TOOLS,
+            messages=messages,
+        )
+        self.assertEqual(second.status_code, 200, second.text)
+        [body] = gateway.upstream.gemini
+        # LiteLLM sends the call as function_call, which Gemini also takes
+        calls = [
+            p for c in body["contents"] for p in c["parts"] if "function_call" in p
+        ]
+        self.assertEqual([p.get("thoughtSignature") for p in calls], [GEMINI_SIGNATURE])
+
+
+class MiniMaxTest(unittest.TestCase):
+    """MiniMax M4 on its OpenAI-compatible API: every reasoning_effort pi
+    offers reaches it, with reasoning_split and the max_completion_tokens pi
+    sends; its reasoning_content comes back, streamed and not, and goes
+    back on the assistant message before a tool result, as MiniMax
+    requires; and it is charged at its params' prices, cached input at the
+    cache-read price."""
+
+    def test_reasoning_effort_reaches_it_with_reasoning_split(self):
+        gateway = fake()
+        key = issue("minimax-effort", models=[MINIMAX])
+        for effort in ("low", "medium", "high", "xhigh", "max"):
+            with self.subTest(effort=effort):
+                gateway.upstream.reset()
+                response = chat(
+                    key,
+                    model=MINIMAX,
+                    via=gateway.client,
+                    reasoning_effort=effort,
+                    max_completion_tokens=100,
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                [body] = gateway.upstream.minimax
+                self.assertEqual(body["model"], "MiniMax-M4")
+                self.assertEqual(body["reasoning_effort"], effort)
+                self.assertIs(body["reasoning_split"], True)
+                self.assertEqual(body["max_completion_tokens"], 100)
+
+    def test_reasoning_comes_back_and_goes_back(self):
+        gateway = fake()
+        key = issue("minimax-reasoning", models=[MINIMAX])
+        response = chat(key, model=MINIMAX, via=gateway.client)
+        self.assertEqual(response.status_code, 200, response.text)
+        message = response.json()["choices"][0]["message"]
+        self.assertEqual(message["reasoning_content"], MINIMAX_REASONING)
+        streamed = chat(key, model=MINIMAX, via=gateway.client, stream=True)
+        self.assertEqual(streamed.status_code, 200, streamed.text)
+        self.assertIn(json.dumps(MINIMAX_REASONING), streamed.text)
+        call = {
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "echo", "arguments": '{"text":"hi"}'},
+        }
+        messages = [
+            *HI,
+            {
+                "role": "assistant",
+                "content": None,
+                "reasoning_content": MINIMAX_REASONING,
+                "tool_calls": [call],
+            },
+            {"role": "tool", "tool_call_id": "call_1", "content": "hi"},
+        ]
+        gateway.upstream.reset()
+        response = chat(
+            key, model=MINIMAX, via=gateway.client, tools=ECHO_TOOLS, messages=messages
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        [body] = gateway.upstream.minimax
+        self.assertEqual(body["messages"][1]["reasoning_content"], MINIMAX_REASONING)
+
+    def test_charged_at_params_prices_cached_input_at_cache_read(self):
+        gateway = fake()
+        key = issue("minimax-spend", models=[MINIMAX])
+        params = deployment(PRODUCTION_CONFIG, MINIMAX)
+        cached = MINIMAX_USAGE["prompt_tokens_details"]["cached_tokens"]
+        charge = (
+            (MINIMAX_USAGE["prompt_tokens"] - cached) * params["input_cost_per_token"]
+            + cached * params["cache_read_input_token_cost"]
+            + MINIMAX_USAGE["completion_tokens"] * params["output_cost_per_token"]
+        )
+        for stream in (False, True):
+            with self.subTest(stream=stream):
+                gateway.upstream.reset()
+                before = spent("minimax-spend")
+                response = chat(key, model=MINIMAX, via=gateway.client, stream=stream)
+                self.assertEqual(response.status_code, 200, response.text)
+                assert_spend_rose_by("minimax-spend", before, charge)
 
 
 class ChatGPTToolCallTest(unittest.TestCase):
