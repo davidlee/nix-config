@@ -133,12 +133,16 @@
       # $PWD is bound read-write at /workspace/<project> and the jail starts
       # there (the library's default, DEC-078). Workspace dependencies arrive
       # through JAIL_WORKSPACE_DEPS{,_RW}, the library's own mechanism.
+      # The project's `mounts` bind into each of these, not into a declared jail.
       jail = maker: args:
         maker ({
             profile = "specDev";
             gateway = jailLib.gatewayClient "pi";
             extraPkgs = tools;
-            extraOptions = envOptions jailLib.combinators ++ outerGitOptions "/workspace" jailLib.combinators ++ jailLib.audioOptions jailLib.combinators;
+            extraOptions = let
+              c = jailLib.combinators;
+            in
+              envOptions c ++ outerGitOptions "/workspace" c ++ jailLib.audioOptions c ++ mountOptions c devEnv.mounts;
             inherit nixDoctrine;
           }
           // args);
@@ -347,17 +351,20 @@
           # `${NAME+x}` appears only in tryFwdEnv's runtime test, so a build-time
           # `--setenv STUB_HOST_ENV` would not satisfy it.
           needles = ["${devTools}" "--setenv STUB_DEV_ENV stub" "\${STUB_HOST_ENV+x}"];
+          # The stub's project mount, in dev-envs' own jails alone.
+          projectMount = ''--bind "$STUB_PROJECT_MOUNT" "$HOME"/.config/stub'';
           # Only a check variant may read these (nemesis:SL-026 PHASE-02 EX-5):
           # an inherited variable cannot redirect a real jail.
           absent = ["JAIL_CHECK_GATEWAY_"];
           grep = "${pkgs.gnugrep}/bin/grep";
           launcherCheck = name: jail: let
+            needles' = needles ++ lib.optional (jails ? ${name}) projectMount;
             launcher = launcherOf name jail;
             inner = innerOf launcher;
           in ''
             files=('${launcher}')
             if [[ -n '${inner}' && -f '${inner}' ]]; then files+=('${inner}'); fi
-            for needle in ${lib.concatMapStringsSep " " (n: "'${n}'") needles}; do
+            for needle in ${lib.concatMapStringsSep " " (n: "'${n}'") needles'}; do
               found=
               for f in "''${files[@]}"; do
                 if ${grep} -qF -- "$needle" "$f"; then found=1; fi
@@ -407,9 +414,10 @@
             grep -Fq -- '--ro-bind ${dirOf clientSocket} ${dirOf clientSocket}' "$inner"
             ${probeMountGreps}
             grep -Fq -- '--no-builtin-tools "$@"' "$inner"
-            # No launch directory, no persisted home, no host integrations.
+            # No launch directory, no persisted home, no host integrations,
+            # no project mounts.
             for absent in /workspace jail.nix/home malebolge -host-git-excludes-file \
-              ZMX_SESSION doctrine quotient GIT_AUTHOR_NAME postgresql; do
+              ZMX_SESSION doctrine quotient GIT_AUTHOR_NAME postgresql STUB_PROJECT_MOUNT; do
               refute grep -Fq -- "$absent" "$inner"
             done
 

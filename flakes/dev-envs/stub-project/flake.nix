@@ -15,6 +15,15 @@
           devEnv = {
             env.STUB_DEV_ENV = "stub";
             hostEnv = ["STUB_HOST_ENV"];
+            # A project mount: dev-envs adds it to each of its own jails,
+            # never to a declared one (checks.stub, checks.declared-jail).
+            mounts = [
+              {
+                from = "$STUB_PROJECT_MOUNT";
+                to = "~/.config/stub";
+                mode = "rw";
+              }
+            ];
             # A declared jail, shaped as nemesis:SL-026's probe: dev-envs
             # builds it as jailed-probe (checks.declared-jail).
             jails.probe = {

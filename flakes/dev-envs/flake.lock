@@ -426,7 +426,7 @@
       "flake": false,
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-9OM1ooaJUUUpVJs3DkePGZ1BjXdp1c6yDufZmZkKX0Y=",
+        "narHash": "sha256-iIiom3/+YkXoZpiGA8vM3rAK1XgB6pJcoGF8LYYx/Ao=",
         "path": "./stub-project",
         "type": "path"
       },

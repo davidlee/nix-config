@@ -2,6 +2,9 @@
 # (design § The project's env). `errors` is the pure validator: one string per
 # refusal. `checkDevEnv` throws once on any, and degrades an absent devEnv to nothing.
 #
+# `mounts = [ { from; to; mode; } ]` adds binds to every jail dev-envs builds
+# itself; a declared jail holds only its own (nemesis:DEC-237).
+#
 # `jails` declares jails of the project's own (nemesis:SL-026, nemesis:DEC-235):
 #
 #   jails.<name> = {
@@ -11,13 +14,13 @@
 #     forwards = [ { port; socket; } ];   # in-jail 127.0.0.1:port -> a jail socket
 #   };
 #
-# A mount's `from` is relative to the launch directory, or `$VAR` / `$VAR/path`,
+# A mount, in either place: `from` is relative to the launch directory, or `$VAR` / `$VAR/path`,
 # expanded when the jail starts (nemesis:ASM-005); `to` is an absolute jail
 # path, `~` being the jail's home; `mode` is ro or rw. This file interprets the
 # vocabulary; flake.nix builds `jailed-<name>` from it, and its check variant
 # `jailed-<name>-check` (so no name may end in -check).
 let
-  allowedKeys = ["env" "hostEnv" "outerGitDir" "jails"];
+  allowedKeys = ["env" "hostEnv" "outerGitDir" "mounts" "jails"];
   jailKeys = ["agent" "network" "mounts" "forwards"];
   mountKeys = ["from" "to" "mode"];
   forwardKeys = ["port" "socket"];
@@ -28,6 +31,7 @@ let
   noEnv = {
     env = {};
     hostEnv = [];
+    mounts = [];
     jails = {};
   };
   # [NAME REST] for `$NAME` or `$NAME/rest` (REST null without it), else null.
@@ -36,12 +40,8 @@ in rec {
   # Every name the host layers own, in jails or in host shells alone.
   hostNames = hostDevEnv: builtins.attrNames (hostDevEnv.env // hostDevEnv.hostOnlyEnv);
 
-  # One string per refusal in a `jails` attrset, each naming its field.
-  jailErrors = {
-    lib,
-    jailAgents,
-    reservedJails,
-  }: jails: let
+  # The checks a jail's and the project's fields share, each naming its field.
+  fieldErrors = lib: rec {
     climbs = p: lib.elem ".." (lib.splitString "/" p);
     unknownKeys = where: allowed: v:
       map (k: "unknown key `${where}.${k}` (allowed: ${toString allowed})")
@@ -67,6 +67,19 @@ in rec {
         ++ lib.optional (!fromOk (m.from or null)) "`${where}.from` must be a path relative to the launch directory, `$VAR` or `$VAR/path`"
         ++ lib.optional (!toOk (m.to or null)) "`${where}.to` must be an absolute jail path, `~` or `~/path`"
         ++ lib.optional (!lib.elem (m.mode or null) (lib.attrNames bindFlags)) "`${where}.mode` must be \"ro\" or \"rw\"";
+    listErrors = where: check: xs:
+      if !lib.isList xs
+      then ["`${where}` must be a list"]
+      else lib.concatLists (lib.imap0 (i: check "${where}[${toString i}]") xs);
+  };
+
+  # One string per refusal in a `jails` attrset, each naming its field.
+  jailErrors = {
+    lib,
+    jailAgents,
+    reservedJails,
+  }: jails: let
+    inherit (fieldErrors lib) climbs unknownKeys mountErrors listErrors;
     forwardErrors = where: f:
       if !lib.isAttrs f
       then ["`${where}` must be an attrset { port; socket; }"]
@@ -77,10 +90,6 @@ in rec {
         unknownKeys where forwardKeys f
         ++ lib.optional (!(lib.isInt port && port > 0 && port < 65536)) "`${where}.port` must be an integer port"
         ++ lib.optional (!(lib.isString socket && lib.hasPrefix "/" socket && !climbs socket)) "`${where}.socket` must be an absolute jail path";
-    listErrors = where: check: xs:
-      if !lib.isList xs
-      then ["`${where}` must be a list"]
-      else lib.concatLists (lib.imap0 (i: check "${where}[${toString i}]") xs);
     declErrors = name: d: let
       where = "jails.${name}";
     in
@@ -127,6 +136,7 @@ in rec {
     reservedJails,
   }: devEnv: let
     isSet = lib.isAttrs devEnv;
+    inherit (fieldErrors lib) listErrors mountErrors;
     unknown = lib.optionals isSet (lib.subtractLists allowedKeys (lib.attrNames devEnv));
     env =
       if isSet
@@ -145,7 +155,7 @@ in rec {
         && builtins.match "[.]?[A-Za-z0-9][A-Za-z0-9._-]*" devEnv.outerGitDir != null);
     names = lib.optionals envOk (lib.attrNames env) ++ lib.optionals hostEnvOk hostEnv;
   in
-    lib.optional (!isSet) "must be an attrset { env; hostEnv; outerGitDir; jails; }"
+    lib.optional (!isSet) "must be an attrset { env; hostEnv; outerGitDir; mounts; jails; }"
     ++ map (k: "unknown key `${k}` (allowed: ${toString allowedKeys})") unknown
     ++ lib.optional (!envOk) "`env` must be an attrset of strings"
     ++ map (n: "`env.${n}` must be a string") badValues
@@ -154,6 +164,7 @@ in rec {
     ++ map (n: "`${n}` is not a valid POSIX name") (lib.filter (n: !lib.isValidPosixName n) names)
     ++ map (n: "`${n}` is owned by the host's env list: do not restate it")
     (lib.filter (n: lib.elem n hostNames) names)
+    ++ lib.optionals (isSet && devEnv ? mounts) (listErrors "mounts" mountErrors devEnv.mounts)
     ++ lib.optionals (isSet && devEnv ? jails) (jailErrors {inherit lib jailAgents reservedJails;} devEnv.jails);
 
   # Shell code, for a shell's entry: what dev-tools holds is known only once built.

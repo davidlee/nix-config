@@ -101,7 +101,7 @@
     {
       name = "devEnv not an attrset";
       devEnv = ["A"];
-      needle = "must be an attrset { env; hostEnv; outerGitDir; jails; }";
+      needle = "must be an attrset { env; hostEnv; outerGitDir; mounts; jails; }";
     }
     {
       name = "outerGitDir not a string";
@@ -215,6 +215,21 @@
       needle = "`jails.probe.mounts[0].mode`";
     }
     {
+      name = "project mounts not a list";
+      devEnv = {mounts = goodMount;};
+      needle = "`mounts` must be a list";
+    }
+    {
+      name = "project mount mode not ro or rw";
+      devEnv = {mounts = [(goodMount // {mode = "rx";})];};
+      needle = "`mounts[0].mode`";
+    }
+    {
+      name = "project mount from an absolute host path";
+      devEnv = {mounts = [(goodMount // {from = "/etc";})];};
+      needle = "`mounts[0].from`";
+    }
+    {
       name = "forward port not an integer";
       devEnv = withForward {
         port = "7000";
@@ -250,6 +265,7 @@
     hostEnv = ["B"];
   };
   withOuterGit = {outerGitDir = ".cfg";};
+  withMounts = {inherit (probeJail) mounts;};
   cases =
     map refusalCase refusals
     ++ [
@@ -260,6 +276,7 @@
           == {
             env = {};
             hostEnv = [];
+            mounts = [];
             jails = {};
           };
         detail = "";
@@ -271,7 +288,13 @@
       }
       {
         name = "valid passes through";
-        ok = checkDevEnv valid == valid // {jails = {};};
+        ok =
+          checkDevEnv valid
+          == valid
+          // {
+            mounts = [];
+            jails = {};
+          };
         detail = "";
       }
       {
@@ -281,6 +304,7 @@
           == {
             env.A = "1";
             hostEnv = [];
+            mounts = [];
             jails = {};
           };
         detail = "";
@@ -292,6 +316,7 @@
           == {
             env = {};
             hostEnv = ["B"];
+            mounts = [];
             jails = {};
           };
         detail = "";
@@ -325,6 +350,11 @@
           })
           == [];
         detail = "";
+      }
+      {
+        name = "project mounts are admitted and pass through";
+        ok = errors withMounts == [] && (checkDevEnv withMounts).mounts == probeJail.mounts;
+        detail = "errors: ${builtins.toJSON (errors withMounts)}";
       }
       {
         name = "check throws on a refusal";

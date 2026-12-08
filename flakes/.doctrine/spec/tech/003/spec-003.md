@@ -49,6 +49,7 @@ packages.<system>.dev-tools = pkgs.buildEnv {
     env.NAME = "value";              # set as given
     hostEnv = ["OTHER"];             # forwarded from the launch environment when set
     outerGitDir = ".cfg";            # a repository above the project, read-only
+    mounts = [ { from; to; mode; } ]; # binds into each of the five jails
     jails.<name> = {…};              # a jail of the project's own (§ Declared jails)
   };
 };
@@ -81,6 +82,9 @@ The project may rely on:
   `status`, `log` and `diff` work, nothing can be staged or committed, and every
   tracked path outside the project reads as deleted. Remotes and branch tracking
   are absent. A launch from a subdirectory finds no repository.
+- `mounts` bind into each of the five jails, after the persisted home, so a
+  mount under `~` shows through it. A mount reads as in § Declared jails. Forms,
+  the shell and declared jails do not get them.
 
 The project owes nothing else. It names none of dev-envs' jails, agents, forms
 or gateway. It may declare jails of its own, in a closed vocabulary that
@@ -94,9 +98,9 @@ working flake.
 
 | input | result |
 |---|---|
-| no `devEnv` | `{env = {}; hostEnv = []; jails = {};}` |
+| no `devEnv` | `{env = {}; hostEnv = []; mounts = []; jails = {};}` |
 | not an attrset | refused |
-| a key other than `env`, `hostEnv`, `outerGitDir`, `jails` | refused |
+| a key other than `env`, `hostEnv`, `outerGitDir`, `mounts`, `jails` | refused |
 | `env` not an attrset, or a value not a string | refused |
 | `hostEnv` not a list of strings | refused |
 | `outerGitDir` not a bare directory name | refused |
@@ -115,8 +119,9 @@ working flake.
 
 The host's env list here means `hostDevEnv.env` and `hostOnlyEnv`: `hostNames`
 (`dev-envs/dev-env.nix`) takes both. Each jail refusal names its field
-(`jails.<name>.mounts[i].from`); `jailErrors` holds them. `mounts` and
-`forwards` default to `[]`.
+(`jails.<name>.mounts[i].from`); `jailErrors` holds them. The mount rows apply
+to the project's `mounts` too, named `mounts[i].from`; `fieldErrors` holds the
+checks both share. `mounts` and `forwards` default to `[]`.
 
 ## Host facts
 
@@ -153,6 +158,7 @@ consumer is Linux only and holds no keys of its own.
 | `devEnv.env` | yes | yes | yes |
 | `devEnv.hostEnv` | forwarded | forwarded | inherited |
 | `devEnv.outerGitDir` | read-only, at `/workspace` | read-only, at `$HOME` | no: the host's own git |
+| `devEnv.mounts` | yes | no | no: the host's own paths |
 | posture (`posture` in the library) | yes | yes | none |
 | host Doctrine on PATH | yes | yes | from the host PATH |
 | Nix Doctrine at `/run/doctrine-nix-bin`, off PATH | yes | yes | no |
@@ -227,7 +233,8 @@ A declared jail starts empty, unlike the five:
 - An ephemeral home (`ephemeralHome`): `~` is a tmpfs, discarded on exit.
 - None of the host's integrations (`hostIntegrations = false`,
   nemesis:DEC-237): no `JAIL_WORKSPACE_DEPS` binds, Malebolge bridge, host git
-  excludes or zmx state relay. dev-envs gives it no sound either.
+  excludes or zmx state relay. dev-envs gives it no sound and no project
+  `mounts` either.
 - No Doctrine, quotient, subagents or git identity.
 - pi runs as `pi --no-builtin-tools`, so its tools are its MCP servers'
   alone (nemesis:DEC-236).
