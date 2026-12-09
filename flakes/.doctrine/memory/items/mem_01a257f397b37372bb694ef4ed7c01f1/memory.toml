@@ -1,0 +1,42 @@
+memory_uid = "mem_01a257f397b37372bb694ef4ed7c01f1"
+memory_key = "mem.fact.pi.jail-home-path"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "Jailed pi's home is ~/agent_home/.pi on the host, not ~/.pi"
+summary = "Jailed pi's state is under ~/agent_home/.pi, which links to ~/.local/share/jail.nix/home/agent/.pi; the host ~/.pi/agent is a separate, unmanaged pi."
+created = "2026-12-08"
+updated = "2026-12-08"
+
+[scope]
+paths = ["agents/jailed-agents.nix", "agents/gateway-jail.nix", "agents/gateway.nix"]
+globs = []
+commands = []
+tags = ["pi", "jail", "llm-gateway"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "784715b66e4136bb7aa19ef64e979c812398a44e"
+ref_name = "refs/heads/main"
+checkout_state_id = "a9c84ab71601975046fe8329f6412e549a10889745419210cdb512aecc3ede5e"
+base_commit = "69809d035ee1e4bd9e8cc40385faed118f72b136"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "high"
+
+[ranking]
+severity = "none"
+weight = 0
+

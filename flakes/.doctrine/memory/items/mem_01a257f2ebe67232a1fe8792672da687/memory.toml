@@ -1,0 +1,42 @@
+memory_uid = "mem_01a257f2ebe67232a1fe8792672da687"
+memory_key = "mem.fact.llm-gateway.litellm-gemini"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "LiteLLM 1.108.0 Gemini (AI Studio) behaviours the gateway's Neon entries depend on"
+summary = "gemini/ in LiteLLM 1.108.0: Gemini 3+ thinkingLevel mapping refuses xhigh; service_tier=flex priced by served tier header; thought signature rides in the tool-call id; calls sent as snake_case function_call."
+created = "2026-12-08"
+updated = "2026-12-08"
+
+[scope]
+paths = ["agents/gateway.nix", "features/agents/gateway/proxy.nix", "features/agents/gateway/gateway-test"]
+globs = []
+commands = []
+tags = ["llm-gateway", "litellm", "gemini", "pi"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "784715b66e4136bb7aa19ef64e979c812398a44e"
+ref_name = "refs/heads/main"
+checkout_state_id = "11f01975f2d40e9da5c1dbc144aab747347022889ade30541ebf0f55216df15b"
+base_commit = "69809d035ee1e4bd9e8cc40385faed118f72b136"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "medium"
+
+[ranking]
+severity = "none"
+weight = 0
+

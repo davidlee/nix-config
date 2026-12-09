@@ -1,0 +1,42 @@
+memory_uid = "mem_01a25802fda27910b4af23281eeff184"
+memory_key = "mem.fact.llm-gateway.litellm-minimax"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "LiteLLM 1.108.0 MiniMax (minimax/) behaviours the gateway's M4 entry depends on"
+summary = "minimax/ in LiteLLM 1.108.0: reasoning_effort refused for unmapped models unless allowed_openai_params; reasoning_split/max_completion_tokens/reasoning_content pass through both ways; MiniMax-M4 not in price map or pi built-ins."
+created = "2026-12-08"
+updated = "2026-12-08"
+
+[scope]
+paths = ["agents/gateway.nix", "features/agents/gateway/gateway-test"]
+globs = []
+commands = []
+tags = ["llm-gateway", "litellm", "minimax", "pi"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "784715b66e4136bb7aa19ef64e979c812398a44e"
+ref_name = "refs/heads/main"
+checkout_state_id = "3124688dcaeba858d54c98d50671271ab8b6d98379364eac69cfaf3f3acbdabe"
+base_commit = "69809d035ee1e4bd9e8cc40385faed118f72b136"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "medium"
+
+[ranking]
+severity = "none"
+weight = 0
+
