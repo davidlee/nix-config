@@ -212,7 +212,7 @@ object for as long as the *STYLE* it came from.")
 ;; The unwrapped PLAN-INPUTS, taken once: a reload wraps this again, not the
 ;; last wrapper.
 (unless (fboundp 'bare-plan-inputs)
-  (setf (symbol-function 'bare-plan-inputs) (symbol-fuidnction 'plan-inputs)))
+  (setf (symbol-function 'bare-plan-inputs) (symbol-function 'plan-inputs)))
 
 (defun context-titles-p (wm cell)
   "Whether CELL's context has titles: its pin in *CONTEXT-TITLE-BAR-PINS*, else
