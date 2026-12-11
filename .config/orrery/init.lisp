@@ -351,31 +351,20 @@ the setting above. Memory only: a reload of this file forgets the pin."
                "Pick a window in noctalia and attach it to the current context."))
 
 ;;
+;; (KEY... TARGET): several keys share a target, so Super may be held from the
+;; prefix or not. (BIND, which the keys below the modes use, takes one key.)
 (defkeymap (shell-mode)
   ("space" leave-keymap)
-  ("Super+Shift+u" toggle-dnd)
-  ("Super+c" 'toggle-clipboard)
-  ("Super+Ctrl+m" reset-mic-volume)
-  ("Super+backslash" toggle-audio-sink)
-  ("Super+b" toggle-bar)
-  ("Super+comma" toggle-settings)
-  ("Super+Alt+l" lock-session)
-  ("Super+Ctrl+p" toggle-display-power)
-  ("Super+y" toggle-wallpaper)
-  ("Super+u" toggle-notifications)
-  ("Super+comma" toggle-settings)
-
-  ("Shift+u" toggle-dnd)
-  ("c" 'toggle-clipboard)
-  ("u" toggle-notifications)
-  ("m" reset-mic-volume)
-  ("b" toggle-bar)
-  ("l" lock-session)
-  ("p" toggle-display-power)
-  ("y" toggle-wallpaper)
-  ("Ctrl+m" reset-mic-volume)
-  ("backslash" toggle-audio-sink)
-  ("comma" toggle-settings))
+  ("Super+Shift+u" "Shift+u" toggle-dnd)
+  ("Super+c" "c" toggle-clipboard)
+  ("Super+Ctrl+m" "Ctrl+m" "m" reset-mic-volume)
+  ("Super+backslash" "backslash" toggle-audio-sink)
+  ("Super+b" "b" toggle-bar)
+  ("Super+comma" "comma" toggle-settings)
+  ("Super+Alt+l" "l" lock-session)
+  ("Super+Ctrl+p" "p" toggle-display-power)
+  ("Super+y" "y" toggle-wallpaper)
+  ("Super+u" "u" toggle-notifications))
 
 ;; KEY BINDINGS GO HERE
 
@@ -389,8 +378,8 @@ the setting above. Memory only: a reload of this file forgets the pin."
 (bind "Super+Alt+space" 'toggle-launcher)
 
 (bind "Super+Ctrl+comma" 'toggle-settings)
-(bind "Super+Home" 'focus-previous)
-(bind "Super+End" 'focus-next)
+;; Super+Home and Super+End are focus-previous and focus-next already, in the
+;; default keymap this file loads.
 
 (bind "F9" 'toggle-dictation)
 (bind "F10" 'annotate-area)
