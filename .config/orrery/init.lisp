@@ -9,7 +9,9 @@
 
 (load "~/dev/orrery/src/commands/commands.lisp") ;; load default binds
 
-(in-package #:orrery) ; eval in context
+(in-package #:orrery) ; eval in context -- TODO: probably something else
+()
+
 
 (defcommand toggle-share ()
   "The container the selection stands for: side by side, or stacked."
@@ -26,7 +28,7 @@
 (defcommand strip ()
   "Make the current cell's root a strip of columns a third of the screen wide."
   (set-rule 'run-h :root)
-  (edit-tree (current-cell) (lambda (tree) (tree-set-param tree :root :width 1/3))))
+  (edit-tree (presented-cell) (lambda (tree) (tree-set-param tree :root :width 1/3))))
 
 ;; Cycling a strip's column width (IMP-018's idea, where the width is one param).
 ;; run-h reads :width from the root's run-h entry and every column reads that
