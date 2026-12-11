@@ -194,7 +194,6 @@ a nested container's children gapped with them."
                (set-style :inner-gap 0 :nested-gap 0))
         (set-style :inner-gap *saved-inner-gap* :nested-gap nil))))
 
-(bind "Super+Shift+g" 'toggle-gaps)
 
 ;;;; Per-context title bars (orrery IMP-116, a prototype for SL-026, decided
 ;;;; prototype-first and not designed). :title-bars above holds for every
@@ -310,8 +309,6 @@ key flips whatever a pin, a name or the setting above gave."
 the setting above. Memory only: a reload of this file forgets the pin."
   (call-in-wm (lambda () (pin-context-titles *wm* (presented-cell *wm*)))))
 
-(bind "Super+Shift+b" 'toggle-title-bars)
-(bind "Super+Ctrl+b" 'toggle-context-title-bars)
 
 ;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
 ;;;; already has the media, brightness, lock, display power and screenshot
@@ -351,6 +348,35 @@ the setting above. Memory only: a reload of this file forgets the pin."
   (pick-window "orrery windows | noctalia dmenu | orrery attach-window -"
                "Pick a window in noctalia and attach it to the current context."))
 
+;;
+(defkeymap (shell-mode)
+  ("space" leave-keymap)
+  ("Super+Shift+u" toggle-dnd)
+  ("Super+c" 'toggle-clipboard)
+  ("Super+Ctrl+m" reset-mic-volume)
+  ("Super+backslash" toggle-audio-sink)
+  ("Super+b" toggle-bar)
+  ("Super+comma" toggle-settings)
+  ("Super+Alt+l" lock-session)
+  ("Super+Ctrl+p" toggle-display-power)
+  ("Super+y" toggle-wallpaper)
+  ("Super+u" toggle-notifications)
+  ("Super+comma" toggle-settings)
+
+  ("Shift+u" toggle-dnd)
+  ("c" 'toggle-clipboard)
+  ("u" toggle-notifications)
+  ("m" reset-mic-volume)
+  ("b" toggle-bar)
+  ("l" lock-session)
+  ("p" toggle-display-power)
+  ("y" toggle-wallpaper)
+  ("Ctrl+m" reset-mic-volume)
+  ("backslash" toggle-audio-sink)
+  ("comma" toggle-settings))
+
+;; KEY BINDINGS GO HERE
+
 (bind "Ctrl+Alt+Delete" 'open-session-panel)
 (bind "Ctrl+Shift+grave" 'toggle-quick-terminal)
 
@@ -363,30 +389,33 @@ the setting above. Memory only: a reload of this file forgets the pin."
 (bind "Super+Ctrl+comma" 'toggle-settings)
 (bind "Super+Home" 'focus-previous)
 (bind "Super+End" 'focus-next)
-(bind "Super+Shift+u" 'toggle-dnd)
-(bind "Super+Ctrl+m" 'reset-mic-volume)
-(bind "Super+backslash" 'toggle-audio-sink)
+
 (bind "F9" 'toggle-dictation)
 (bind "F10" 'annotate-area)
 (bind "Ctrl+F10" 'annotate-screen)
 
-(bind "Ctrl+Alt+Shift+l" 'show-clock)
+(bind "Super+Shift+u" 'toggle-dnd)
+(bind "Super+Ctrl+m" 'reset-mic-volume)
+(bind "Super+backslash" 'toggle-audio-sink)
+
+(bind "Super+Shift+b" 'toggle-title-bars)
+(bind "Super+Ctrl+b" 'toggle-context-title-bars)
 (bind "Super+l" 'toggle-control-center)
+(bind "Ctrl+Alt+Shift+l" 'show-clock)
+
 (bind "Super+Shift+j" 'pick-window)
 (bind "Super+j" 'pick-context)
-(bind "Super+y" 'toggle-wallpaper)
-(bind "Super+u" 'toggle-notifications)
-
 (bind "Super+Ctrl+Shift+r" 'stop) ;; restart intact from .worktrees/stable
 (bind "Super+t" 'toggle-share)
 (bind "Super+Shift+s" 'strip)
-(bind "Super+Shift+w" 'strip-width-cycle)
+(bind "Super+Shift+g" 'toggle-gaps)
 (bind "Super+Shift+e" 'exit-session)
 (bind "Super+p" 'shape-mode)
-
 (bind "Super+q" 'close-window)
+(bind "Super+Shift+w" 'strip-width-cycle)
 (bind "Super+k" 'start-kitty)
-(bind "Super+c" 'toggle-clipboard)
+
+(bind "Super+Shift+comma" 'shell-mode)
 
 ;; Contexts by number, as workspaces: Super+N switches, Super+Shift+N
 ;; moves the focused window there (you stay). Lambdas until orrery IMP-019
@@ -495,38 +524,14 @@ master."
                           :reserve (rule-traits-reserve traits))))
 
 ;;;; Introspection, from SLY: (show-tree) for the current context, (show-tree 5)
-;;;; for the fifth. Rule, params and weight per container; app id, title and
-;;;; id per window; * marks the focused window. Read-only; runs on the WM
-;;;; thread through CALL-IN-WM, so it is safe off it.
-
-(defun tree-lines (item &optional (depth 0) (weight 1))
-  "Indented lines for ITEM, a container or a window, DEPTH deep."
-  (let ((pad (make-string (* 2 depth) :initial-element #\Space))
-        (w (if (= weight 1) "" (format nil "  ×~a" weight))))
-    (if (orrery.model::container-p item)
-        (cons (format nil "~a~(~a~)~@[ ~s~]~a" pad (orrery.model::container-rule item)
-                      (orrery.model::rule-params item) w)
-              (loop for child in (orrery.model::container-children item)
-                    append (tree-lines (orrery.model::child-item child) (1+ depth)
-                                       (orrery.model::child-weight child))))
-        (list (format nil "~a~:[ ~;*~]~a  ~s  ~a~a" pad
-                      (eq item (orrery.commands::focused-window))
-                      (window-app-id item) (window-title item) (window-id item) w)))))
+;;;; for the fifth. Prints the server's own tree query (SPEC-001), so
+;;;; `$ orrery tree` and this agree; only the printing is the config's. Runs on
+;;;; the WM thread through CALL-IN-WM, so it is safe off it.
 
 (defun show-tree (&optional position)
   "Print the tree of the context at 1-based POSITION, the current one by default."
-  (format t "~{~a~%~}"
-          (call-in-wm
-           (lambda ()
-             (let* ((context (if position
-                                 (nth (1- position) (context-sequence *wm*))
-                                 (current-context)))
-                    (cell (context-cell context)))
-               (list* (format nil "context ~a  camera ~a  floats ~a"
-                              (context-id context)
-                              (orrery.model::camera-x (cell-camera cell))
-                              (length (cell-floating cell)))
-                      (tree-lines (cell-tree cell)))))))
+  (dolist (item (call-in-wm (lambda () (orrery.commands::tree position))))
+    (format t "~a~%" (getf item :text)))
   (values))
 
 (defparameter *services*
