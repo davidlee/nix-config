@@ -286,6 +286,46 @@ rec {
         model = "fireworks_ai/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b";
         provider = "fireworks";
       };
+      # `pi` is pi 1.8.0's built-in fireworks entry; thinking cannot be
+      # switched off. In the packaged price map, but not flagged
+      # supports_reasoning, so LiteLLM refuses reasoning_effort unless
+      # allowed (DEC-074).
+      "fireworks/glm-5p3-flash" = {
+        model = "fireworks_ai/accounts/fireworks/models/glm-5p3-flash";
+        provider = "fireworks";
+        params.allowed_openai_params = ["reasoning_effort"];
+        pi = {
+          name = "GLM 5.3 Flash";
+          reasoning = true;
+          input = ["text" "image"];
+          contextWindow = 1048573;
+          maxTokens = 131072;
+          cost = {
+            input = 0.15;
+            output = 0.5;
+            cacheRead = 0.03;
+            cacheWrite = 0;
+          };
+          thinkingLevelMap = {
+            off = null;
+            minimal = null;
+            low = "low";
+            medium = null;
+            high = "high";
+            xhigh = null;
+            max = "max";
+          };
+          compat = {
+            supportsStore = false;
+            supportsDeveloperRole = false;
+            supportsStrictMode = true;
+            supportsReasoningEffort = true;
+            supportsLongCacheRetention = false;
+            maxTokensField = "max_tokens";
+            thinkingFormat = "openai";
+          };
+        };
+      };
     }
     // routed [
       "~deepseek/deepseek-flash-latest"
