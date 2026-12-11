@@ -28,6 +28,33 @@
   (set-rule 'run-h :root)
   (edit-tree (current-cell) (lambda (tree) (tree-set-param tree :root :width 1/3))))
 
+;; Cycling a strip's column width (IMP-018's idea, where the width is one param).
+;; run-h reads :width from the root's run-h entry and every column reads that
+;; same number, so this steps one value rather than a weight per child.
+(defparameter *strip-widths* '(1/5 1/4 1/3 1/2 2/3)
+  "The widths STRIP-WIDTH-CYCLE steps a strip's columns through, as a share of
+the cell, in order.")
+
+(defun next-width (current widths)
+  "The width after CURRENT in WIDTHS, the first after the last; the first when
+CURRENT is not one of them."
+  (or (second (member current widths)) (first widths)))
+
+;; Through call-in-wm so it is safe from SLY as well as from a key: a tree write
+;; belongs to the WM thread (orrery ADR-002).
+(defcommand strip-width-cycle ()
+  "Step the current cell's strip columns to the next width in *STRIP-WIDTHS*.
+A root that is not a strip is left alone."
+  (call-in-wm
+   (lambda ()
+     (let* ((cell (presented-cell))
+            (root (tree-container-of (cell-tree cell) :root)))
+       (when (and (container-p root) (eq 'run-h (container-rule root)))
+         (let ((width (next-width (getf (rule-params root) :width 1/2)
+                                  *strip-widths*)))
+           (edit-tree cell
+                      (lambda (tree) (tree-set-param tree :root :width width)))))))))
+
 ;;;; Accordion (orrery IDE-021, promoted by SL-024): the container's focused
 ;;;; child fills it while its siblings fold to strips — those before it above,
 ;;;; those after it below, so child order reads top to bottom (xmonad's
@@ -353,6 +380,7 @@ the setting above. Memory only: a reload of this file forgets the pin."
 (bind "Super+Ctrl+Shift+r" 'stop) ;; restart intact from .worktrees/stable
 (bind "Super+t" 'toggle-share)
 (bind "Super+Shift+s" 'strip)
+(bind "Super+Shift+w" 'strip-width-cycle)
 (bind "Super+Shift+e" 'exit-session)
 (bind "Super+p" 'shape-mode)
 
