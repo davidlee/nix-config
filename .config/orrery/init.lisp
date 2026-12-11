@@ -28,64 +28,13 @@
   (set-rule 'run-h :root)
   (edit-tree (current-cell) (lambda (tree) (tree-set-param tree :root :width 1/3))))
 
-;;;; Accordion (orrery IDE-021), a prototype: the container's focused child
-;;;; fills it while its siblings fold to strips — those before it above, those
-;;;; after it below, so child order reads top to bottom (xmonad's concertina,
-;;;; not i3's stacking). Geometry only: orrery has no strip chrome yet, so a
-;;;; folded window is resized to its strip and what shows in it is window
-;;;; content. Params, both settable from SLY on the root container:
+;;;; Accordion (orrery IDE-021, promoted by SL-024): the container's focused
+;;;; child fills it while its siblings fold to strips — those before it above,
+;;;; those after it below, so child order reads top to bottom (xmonad's
+;;;; concertina, not i3's stacking). The rule is orrery's own now, ORRERY:ACCORDION,
+;;;; with its traits and its strip chrome; the parameters are unchanged:
 ;;;;   :strip-height 28   how tall a strip is, in pixels
 ;;;;   :fold :hide       leave each strip's band empty instead of the window
-;;;; Two limits found by looking at it (notes.md, 2026-12-09):
-;;;;   - the leaf step insets every tile by 7 a side (inner-gap 8, reserved
-;;;;     ring 3), so a strip under 15 leaves no area and its window is hidden:
-;;;;     :strip-height 14 is :fold :hide by accident;
-;;;;   - a tile does not trim its window. River draws a window at the size its
-;;;;     client committed, asks the client to shrink and waits 100 ms, so a
-;;;;     client that refuses a 14px proposal paints over its neighbours and
-;;;;     z-order decides the seam. That is what makes the fold look wrong, and
-;;;;     only a clip (set_clip_box), which orrery does not send, trims it.
-;;;; The traits make it vertical (directional focus, edge moves) and
-;;;; transparent (one child, and it collapses — IDE-021's question 3).
-;;;; A rule needs nothing private: PLACEMENT, MAKE-RULE-TRAITS, RULE-TRAITS and
-;;;; *RULES* are all exported, so this is a config rule in the public surface.
-;;;; What DEC-223's rules kind adds is shape — a name, a stability mark, a
-;;;; contract — not the ability.
-
-(defun accordion (children params rect active)
-  "CHILDREN in RECT as a concertina around ACTIVE: a strip per folded child,
-:strip-height high, those before ACTIVE above it and those after below; ACTIVE
-takes the rest. Too short to fold, the children share RECT equally instead.
-:fold :hide leaves each strip's band empty."
-  (let* ((count (length children))
-         (index (or (position active children :test #'eq) 0))
-         (strip (min (getf params :strip-height 28)
-                     (floor (rect-height rect) (1+ count)))))
-    (if (not (plusp strip))
-        (share-v children params rect active)
-        (let ((x (rect-x rect))
-              (top (rect-y rect))
-              (bottom (+ (rect-y rect) (rect-height rect)))
-              (across (rect-width rect))
-              (open (- (rect-height rect) (* (1- count) strip)))
-              (shown (not (eq (getf params :fold) :hide))))
-          (loop for child in children
-                for i from 0
-                for open-p = (= i index)
-                collect (placement
-                         (cond (open-p (rect x (+ top (* index strip))
-                                             across open))
-                               ((< i index)
-                                (rect x (+ top (* i strip)) across strip))
-                               (t (rect x (- bottom (* (- count i) strip))
-                                        across strip)))
-                         (or open-p shown)))))))
-
-(unless (member 'accordion *rules*)
-  (setf *rules* (append *rules* '(accordion))))
-
-(setf (rule-traits 'accordion)
-      (make-rule-traits :axis :vertical :transparent-p t))
 
 ;; Both go through call-in-wm so they are safe from SLY as well as from a key:
 ;; a rule write is a tree write, and the WM thread owns the tree (ADR-002).
@@ -97,6 +46,245 @@ container's rule (Super+w) to leave it."
 (defcommand fold-root ()
   "Fold the current cell's root into a concertina."
   (call-in-wm (lambda () (set-rule 'accordion :root))))
+
+;;;; Float shadow, by eye (orrery IMP-119, SL-023 step 1), a prototype. The
+;;;; style's :float-shadow is (offsets colour): one positive integer per layer,
+;;;; its reach right and down alike, and one colour whose last byte is the
+;;;; opacity, so layers darken where they overlap. SET-STYLE shows at once, so
+;;;; from SLY:
+;;;;   (float-shadow)                        ; the shipped look: 3 and 6 at 8%
+;;;;   (float-shadow :opacity 0.3)           ; the same reach, darker
+;;;;   (float-shadow :offsets '(4 10 20))    ; three layers
+;;;;   (float-shadow :colour "#1a1a2e" :opacity 0.2)
+;;;;   (float-shadow :offsets nil)           ; none
+;;;;   (float-shadow :offset '(2 2))         ; thrown 2 px right and down
+;;;; What it cannot do yet, because the style value has no room for it: a colour
+;;;; per layer (SL-023's D2 — source work, not config). OFFSET reaches into the
+;;;; model, orrery.model::*shadow-offset*, for the same reason: D3.
+
+(defun float-shadow (&key (offsets '(3 6)) (opacity 0.08) (colour "#000000")
+                       (offset '(2 2)))
+  "Set the whole float shadow: one layer per element of OFFSETS, the pixels it
+reaches right and down, each filled with COLOUR, an \"#rrggbb\" string, at
+OPACITY, a real in [0, 1]. OFFSETS nil casts none. OFFSET, (x y), throws the
+shadow that far right and down from the border box before its layers grow it,
+so its ends stand in from the box's left and top edges; two non-negative
+integers, kept in the model, not the style. Returns the new style."
+  (unless (and (= 2 (length offset))
+               (every (lambda (n) (and (integerp n) (<= 0 n))) offset))
+    (error "float-shadow: OFFSET must be two non-negative integers: ~S" offset))
+  (setf orrery.model::*shadow-offset* offset)
+  (set-style :float-shadow
+             (and offsets
+                  (list offsets
+                        (format nil "~a~2,'0x" colour
+                                (round (* 255 (min 1 (max 0 opacity)))))))))
+
+;;;; Style: chrome sizes, colours and fonts (orrery DEC-036). These are
+;;;; orrery's shipped values (ORRERY.WM:DEFAULT-STYLE), written out so they can
+;;;; be edited. SET-STYLE shows at once, so a one-off needs no reload:
+;;;;   (set-style :selection-colour "#b8bb26")
+;;;;   (set-style :rings (list (make-ring :width 2 :focused "#fe8019"
+;;;;                                    :unfocused "#3c3836")))
+;;;; Editing a value below and reloading this file makes it stick. Two things
+;;;; live elsewhere: :float-shadow has its own helper just above, and a
+;;;; container's :bar-height param (and accordion's :strip-height) beats
+;;;; :bar-height here.
+
+(set-style
+ :inner-gap 20 :nested-gap 0              ; between neighbours, half per side;
+                                        ;   nil: a nested container's children too
+ :padding '(8 8 8 8)          ; a cell's inset before its tiles: top right
+                                        ;   bottom left
+
+ ;; :rings (list (make-ring :width 1 :reserved-p t
+ ;;                         :focused "#282828" :unfocused "#282828")
+ ;;              (make-ring :width 0 :reserved-p nil
+ ;;                         :focused "#33442299"))
+
+ :rings (list (make-ring :width 1 :reserved-p nil
+                         :focused "#d5772099")
+              (make-ring :width 1 :reserved-p nil
+                         :focused "#d5772077")
+              (make-ring :width 2 :reserved-p nil
+                         :focused "#d5772055")
+              (make-ring :width 2 :reserved-p nil
+                         :focused "#d5772033"))
+
+ :rings (list (make-ring :width 0))
+
+
+ :inner-border '(:width 1 :focused "#555544" :unfocused "#343434")
+ :outer-border '(:width 3 :reserved-p nil :focused "#282828" :unfocused "#282828")
+ :container-border 1   ; leave out for none
+
+ ;; ^ the border around each window, innermost first. FOCUSED is the focused
+ ;;   window's colour, UNFOCUSED every other one's; with no ring width or no
+ ;;   colour a band is skipped but still counted. An unreserved ring draws in
+ ;;   the gap outside the window; :reserved-p t instead takes its width from
+ ;;   the window, so its content shrinks. () for no border at all.
+ :bar-height 22               ; a title or folded strip; 0 collapses it
+ :title-bars t               ; t gives every visible tiled window a title
+
+ :tab-focused '("#d58600" "#555544")   ; a shared tab bar: (fill text) for the
+ :tab-active '("#303540" "#666666")    ;   focused tab, the container's active
+ :tab-inactive '("#282828" "#555555")  ;   window, and every other one
+
+ :bar-focused '("#d58600" "#ffffff")   ; a title or folded strip, same three
+ :bar-active '("#303540" "#666666")    ;   cases as the tabs
+ :bar-inactive '("#282828" "#999988")
+
+ :bar-border "#555544"        ; the 1px line inside a bar, and the focused
+                                        ;   window's inner border too, so it wants to
+                                        ;   read on every face: one colour, not a pair
+ :selection-width 3           ; the selection outline; 0 draws none
+ :selection-colour "#00bbff"
+
+ :font-family "ZedMono Nerd Font Mono Extd"
+ :font-size 18
+
+ :float-offset '(16 16)       ; where a new float lands, from its predecessor
+ :float-margin 32)            ; how much of a clamped float stays on screen
+
+;;;; Gaps, on one key. :inner-gap above is what a reload restores; this keeps it
+;;;; aside while it is 0, so one press takes the gaps away and the next gives
+;;;; them back as wide as they were, wherever SET-STYLE has since put them.
+;;;; :nested-gap goes with it -- 0 to close, nil to open, which is the style's
+;;;; own word for "as :inner-gap" and what the style block above says, so the
+;;;; key and that setting cannot disagree. Both gaps move on the first press
+;;;; after a reload, because the nested one is not 0 at rest.
+
+(defparameter *saved-inner-gap* (style-inner-gap *style*)
+  "The :inner-gap to put back when TOGGLE-GAPS opens the gaps again: what the
+style block above sets, until the gap is taken away. A reload puts it back.")
+
+(defcommand toggle-gaps ()
+  "Close the gaps between windows, or open them again as wide as they were,
+a nested container's children gapped with them."
+  (let ((gap (style-inner-gap *style*)))
+    (if (plusp gap)
+        (progn (setf *saved-inner-gap* gap)
+               (set-style :inner-gap 0 :nested-gap 0))
+        (set-style :inner-gap *saved-inner-gap* :nested-gap nil))))
+
+(bind "Super+Shift+g" 'toggle-gaps)
+
+;;;; Per-context title bars (orrery IMP-116, a prototype for SL-026, decided
+;;;; prototype-first and not designed). :title-bars above holds for every
+;;;; window; this table overrides it per context, by name:
+;;;;   ("browser" . nil)   titles off in that context, whatever is above
+;;;;   ("code" . t)        titles on there, whatever is above
+;;;; A context it does not name keeps the setting above, and so does a context
+;;;; with no name and a cell that is no context's. To see the names:
+;;;;   (mapcar #'context-name (context-sequence *wm*))
+;;;; An entry is absolute, not relative: with :title-bars nil above, a lone
+;;;; ("code" . t) gives titles only there. The table is read when a cell is
+;;;; planned, so an edit takes effect at the next manage sequence: from SLY,
+;;;; (push '("browser" . nil) *context-title-bars*) then (refresh); here, edit
+;;;; below and reload. What it reaches: PLAN-INPUTS, an exported function,
+;;;; redefined because a plan's style has no per-context form yet (DEC-036).
+;;;; Nothing internal: the gap is a missing extension point, not an export.
+;;;;
+;;;; Three layers, each beating the one before it: the pin the session key set
+;;;; (*CONTEXT-TITLE-BAR-PINS*, by context, named or not, and forgotten on a
+;;;; reload), the names in *CONTEXT-TITLE-BARS*, and :title-bars above.
+;;;;   Super+Ctrl+b   pin the current context to the opposite of what it shows
+;;;;   Super+Shift+b  flip the setting above, which every unpinned, unnamed
+;;;;                  context follows
+
+(defparameter *context-title-bars*
+  '()  ; such as (("browser" . nil) ("code" . t))
+  "Per-context :title-bars, (NAME . on-or-off), for the contexts a key has not
+pinned. A context not named here keeps *STYLE*'s setting; a value other than T
+or NIL counts as on.")
+
+(defparameter *context-title-bar-pins*
+  '()
+  "What TOGGLE-CONTEXT-TITLE-BARS has pinned this session, (CONTEXT . on-or-off)
+in the order pinned: it beats both the names above and *STYLE*'s setting, and a
+reload of this file forgets it.")
+
+(defvar *title-bar-styles* nil
+  "The styles derived from *STYLE* for the two title-bar settings: (source, on,
+off). Plans and drags compare styles with EQ, so each of the two must be one
+object for as long as the *STYLE* it came from.")
+
+;; The unwrapped PLAN-INPUTS, taken once: a reload wraps this again, not the
+;; last wrapper.
+(unless (fboundp 'bare-plan-inputs)
+  (setf (symbol-function 'bare-plan-inputs) (symbol-fuidnction 'plan-inputs)))
+
+(defun context-titles-p (wm cell)
+  "Whether CELL's context has titles: its pin in *CONTEXT-TITLE-BAR-PINS*, else
+its entry in *CONTEXT-TITLE-BARS*, else *STYLE*'s :title-bars."
+  (let* ((context (cell-context wm cell))
+         (name (and context (context-name context)))
+         (pin (assoc context *context-title-bar-pins* :test #'eq))
+         (entry (and name (assoc name *context-title-bars* :test #'equal))))
+    (cond (pin (not (null (cdr pin))))
+          (entry (not (null (cdr entry))))
+          (t (style-title-bars *style*)))))
+
+(defun title-bar-styles ()
+  "The two styles of *STYLE*'s chrome that differ only in :title-bars, as
+(source on off), made once per *STYLE*."
+  (unless (eq (first *title-bar-styles*) *style*)
+    (setf *title-bar-styles*
+          (list *style*
+                (style-with *style* :title-bars t)
+                (style-with *style* :title-bars nil))))
+  *title-bar-styles*)
+
+(defun context-style (wm cell)
+  "The style a plan of CELL reads: *STYLE* itself when CELL's context asks for
+what *STYLE* gives, else *STYLE* with the other :title-bars -- the same object
+on every call until *STYLE* changes, so a plan stays current and a drag is not
+ended by a style it has not seen."
+  (let ((on-p (context-titles-p wm cell)))
+    (if (eq on-p (style-title-bars *style*))
+        *style*
+        (let ((variants (title-bar-styles)))
+          (if on-p (second variants) (third variants))))))
+
+(defun plan-inputs (wm &optional (cell (presented-cell wm)))
+  "What a plan of CELL is evaluated from -- PLAN-INPUTS, with the style narrowed
+to the one CELL's context asks for."
+  (multiple-value-bind (area history style camera) (bare-plan-inputs wm cell)
+    (declare (ignore style))
+    (values area history (context-style wm cell) camera)))
+
+;;;; Two keys, and neither needs a (refresh): a command runs in a manage
+;;;; sequence before that sequence arranges, and SET-STYLE says it arranges in
+;;;; the sequence carrying it.
+;;;; The binds sit here, not with the others below, so this prototype lifts out
+;;;; whole.
+
+(defcommand toggle-title-bars ()
+  "Give every window a title, or take them all away. A context pinned or named
+keeps its own setting, because that is what a pin is for, and SET-STYLE's new
+default is what the rest follow; a reload of this file puts the default back."
+  (set-style :title-bars (not (style-title-bars *style*))))
+
+(defun pin-context-titles (wm cell)
+  "Pin titles in CELL's context the other way round from what it shows now, and
+answer the setting pinned. A second pin changes the one already there, so the
+key flips whatever a pin, a name or the setting above gave."
+  (let* ((context (cell-context wm cell))
+         (on-p (not (context-titles-p wm cell)))
+         (pin (assoc context *context-title-bar-pins* :test #'eq)))
+    (if pin
+        (setf (cdr pin) on-p)
+        (setf *context-title-bar-pins*
+              (cons (cons context on-p) *context-title-bar-pins*)))
+    on-p))
+
+(defcommand toggle-context-title-bars ()
+  "Pin titles the other way round in the current context, ahead of the table and
+the setting above. Memory only: a reload of this file forgets the pin."
+  (call-in-wm (lambda () (pin-context-titles *wm* (presented-cell *wm*)))))
+
+(bind "Super+Shift+b" 'toggle-title-bars)
+(bind "Super+Ctrl+b" 'toggle-context-title-bars)
 
 ;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
 ;;;; already has the media, brightness, lock, display power and screenshot
@@ -191,9 +379,92 @@ container's rule (Super+w) to leave it."
              ("Super+semicolon" "kitty" "kitty")
              ("Ctrl+Alt+Shift+e" "org.kde.dolphin" "dolphin")
              ("Super+Ctrl+Alt+Shift+e" "dev.noctalia.luciole" "luciole")
-             ("Super+e" "io.github.lgse.Strata" "strata"))
+             ("Super+e" "io.github.lgse.Strata" "strata")
+
+             ("Ctrl+Alt+Shift+g" "signal" "signal")
+             ("Ctrl+Alt+Shift+y" "spotify" "spotify")
+             ("Ctrl+Alt+Shift+1" "1password" "com.1password.OnePassword")
+             ("Ctrl+Alt+Shift+c" "fastmail" "com-fastmail-fastmail")
+                                        ;("Ctrl+Alt+Shift+d" "discord")
+                                        ;("Ctrl+Alt+Shift+c" "edit")
+             )
       do (let ((app-id app-id) (command command))
            (bind key (lambda () (raise-or-run app-id command)))))
+
+;;;; The tail of MOVE: what to do when a move stops (orrery RFC-004 T9, a
+;;;; prototype). MOVE returns nil when something moved, else why not
+;;;; (orrery ISS-029): (:no-subject), (:no-candidate), or (:inadmissible
+;;;; CONSTRAINT RULE) with CONSTRAINT :no-axis, :along-axis or :root-only.
+;;;; To try another tail, (setf *move-tail* (lambda (stop side) ...)) from SLY
+;;;; and press the key again; reloading this file puts this one back.
+;;;; Needs the running image to have the TREE-MOVE that returns a stop: until
+;;;; then MOVE returns nil and the tail never runs.
+;;;; Gaps this marks: no cell "on the output to the right", so the next context
+;;;; stands in for it; no exported way to send a window to the front of its row.
+
+;; WRAP-ROOT-ANYWAY does what orrery's WRAP-ROOT refuses for a root with no
+;; axis (orrery DEC-175): the window leaves the tree and sits beside all of it
+;; in a new root, share-h for :left and :right, share-v for :top and :bottom.
+;; Internal reaches, each a gap: no exported wrap that takes an override, and
+;; no exported edit of the focused window's tree.
+(defun wrap-root-anyway (tree window side)
+  "TREE with WINDOW taken out and placed beside the whole of it on SIDE."
+  (let ((child (orrery.model::tree-child tree window)))
+    (orrery.model::normalise
+     (orrery.model::container
+      (orrery.model::side-rule side)
+      :children (orrery.model::side-ordered
+                 side
+                 (orrery.model::fresh-child child)
+                 (orrery.model::child
+                  (orrery.model::tree-remove-windows tree (list window))))))))
+
+(defparameter *move-tail*
+  (lambda (stop side)
+    ;; A master-stack (or tabbed, or overlay) root stops a move outwards with
+    ;; :no-axis: wrap it, so the window is pushed out beside the layout.
+    (when (eq (second stop) :no-axis)
+      (orrery.commands::edit-focused-window #'wrap-root-anyway side)))
+  "Called with MOVE's stop and the side when a move did nothing.")
+
+(defun move-then-tail (side)
+  "Move the selected item towards SIDE; when nothing moved, run *MOVE-TAIL*."
+  (let ((stop (move side)))
+    (when stop
+      (funcall *move-tail* stop side))))
+
+;; Lambdas until orrery IMP-019.
+(loop for (key side) in '(("Super+Shift+Left" :left) ("Super+Shift+Right" :right)
+                          ("Super+Shift+Up" :top) ("Super+Shift+Down" :bottom))
+      do (let ((side side))
+           (bind key (lambda () (move-then-tail side)))))
+
+;;;; A window that enters a master-stack from above or below becomes the
+;;;; master (orrery IMP-120, a prototype). Orrery's own entry puts it last, at
+;;;; the bottom of the stack; from the left or right it is unchanged. One
+;;;; internal reach: MASTER-STACK-ENTRY, to keep the sideways answers.
+;;;; To go back: (setf (rule-traits 'master-stack) *master-stack-traits*).
+
+(defun master-stack-entry-as-master (container side &rest inputs)
+  "Master-stack's entry, but a window travelling :top or :bottom becomes the
+master."
+  (if (member side '(:top :bottom))
+      :first
+      (apply 'orrery.model::master-stack-entry container side inputs)))
+
+(defvar *master-stack-traits* (rule-traits 'master-stack)
+  "Master-stack's traits as orrery shipped them.")
+
+(let ((traits *master-stack-traits*))
+  (setf (rule-traits 'master-stack)
+        (make-rule-traits :axis (rule-traits-axis traits)
+                          :transparent-p (rule-traits-transparent-p traits)
+                          :move-edge (rule-traits-move-edge traits)
+                          :step (rule-traits-step traits)
+                          :beside (rule-traits-beside traits)
+                          :entry 'master-stack-entry-as-master
+                          :mirror (rule-traits-mirror traits)
+                          :reserve (rule-traits-reserve traits))))
 
 ;;;; Introspection, from SLY: (show-tree) for the current context, (show-tree 5)
 ;;;; for the fifth. Rule, params and weight per container; app id, title and
