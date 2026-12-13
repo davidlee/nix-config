@@ -1,7 +1,8 @@
 
-# manage dotfiles with bare repo:
-#
-# gc() { git --work-tree=$HOME --git-dir=$HOME/.cfg $* }
+# use codex with secondary config
+codex2() {
+  CODEX_HOME=~/.codex2 codex $@
+}
 
 gcal() {
   gcalcli agenda --calendar $WORK_EMAIL
@@ -197,6 +198,13 @@ codex() {
     '' | -*) ZMX_NEW_RUNNER=hcom-run zmx-new codex --no-daemon "$@" ;;
     *) zmx-new codex "$@" ;;
   esac
+}
+# hcom reads HCOM_DIR, not the directory: inside a zmx session, a bare `hcom`
+# uses the session's project mailbox (hcom-env). An explicit HCOM_DIR wins.
+# Outside a session there is no mailbox to pick (zmux backlog follow-up).
+hcom() {
+  if [[ -z ${HCOM_DIR-} && -n ${ZMX_SESSION-} ]]; then hcom-env -- hcom "$@"
+  else command hcom "$@"; fi
 }
 
 #
