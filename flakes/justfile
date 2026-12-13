@@ -416,3 +416,6 @@ sync-room: assistant-push
   echo '[ -s /work/.sync-skips ] || date -Is > /work/.last-sync'
   } | capsule assistant ssh agent -- sh -s
 
+
+quotient-forms:
+ bin/dev-envs-forms --project path:/home/david/flakes/dev-tools
