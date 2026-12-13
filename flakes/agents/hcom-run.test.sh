@@ -270,7 +270,7 @@ case_3() {
     printf 'a\nb c\n'
     printf 'env:HCOM_DIR=%s\n' "$hcom_dir"
     printf 'env:HCOM_TAG=nemesis-ide-013\n'
-    printf 'env:HCOM_TERMINAL=zmux\n'
+    printf 'env:HCOM_TERMINAL=\n'
   } >"$work/want3"
   assert_files_eq "fake hcom argv and env" "$hcom_log" "$work/want3"
   assert_no_log "faketool (hcom should run instead)" "$tool_log"
@@ -292,7 +292,7 @@ case_4() {
     printf 'codex\n--run-here\n--go\n--\n--no-daemon\nx\n'
     printf 'env:HCOM_DIR=%s\n' "$hcom_dir"
     printf 'env:HCOM_TAG=nemesis\n'
-    printf 'env:HCOM_TERMINAL=zmux\n'
+    printf 'env:HCOM_TERMINAL=\n'
   } >"$work/want4"
   assert_files_eq "fake hcom argv and env" "$hcom_log" "$work/want4"
 }
@@ -313,7 +313,7 @@ case_5() {
     printf 'faketool\n--run-here\n--go\n--\nx\n'
     printf 'env:HCOM_DIR=%s\n' "$hcom_dir"
     printf 'env:HCOM_TAG=nemesis\n'
-    printf 'env:HCOM_TERMINAL=zmux\n'
+    printf 'env:HCOM_TERMINAL=\n'
   } >"$work/want5"
   assert_files_eq "fake hcom argv and env" "$hcom_log" "$work/want5"
 }

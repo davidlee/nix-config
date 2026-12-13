@@ -2,8 +2,9 @@
 # hcom-run — run a TOOL under hcom, in this session's mailbox.
 #
 # hcom-env names the mailbox and `--ensure` creates it with the zmux terminal
-# preset; then the tool goes to hcom as `hcom TOOL --run-here --go -- ARGS`,
-# so the tool keeps its own flags (`hcom-run codex --no-daemon`).
+# preset as hcom's active terminal; then the tool goes to hcom as
+# `hcom TOOL --run-here --go -- ARGS`, so the tool keeps its own flags
+# (`hcom-run codex --no-daemon`).
 #
 # A shell outside a session, or one whose mailbox cannot be named, gets the
 # tool unwrapped and unchanged: one line of stderr, nothing else.
@@ -44,5 +45,4 @@ if [ -z "$HCOM_DIR" ] || [ -z "$HCOM_TAG" ]; then
 fi
 
 export HCOM_DIR HCOM_TAG
-export HCOM_TERMINAL=zmux
 exec @hcom@ "$tool" --run-here --go -- "$@"

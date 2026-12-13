@@ -188,6 +188,14 @@ preset="$work/preset.toml"
   printf 'close = "zmx-new --close {id}"\n'
 } >"$preset"
 
+# terminal.active naming the preset, as --ensure adds it when it is unset.
+active="$work/active.toml"
+printf '[terminal]\nactive = "zmux"\n' >"$active"
+
+# A fresh mailbox's config.toml: the active terminal, then the preset.
+mailbox_config="$work/mailbox.toml"
+cat "$active" "$preset" >"$mailbox_config"
+
 # The fixture must name what the cases assume, or every failure below lies.
 identity_of() { # identity_of <dir>
   (cd "$1" && exec zmx-new --identity)
@@ -371,7 +379,7 @@ case_11() {
   fi
 }
 
-# 12. --ensure creates the mailbox: 0700 dirs and the preset, nothing else.
+# 12. --ensure creates the mailbox: 0700 dirs and the zmux terminal, nothing else.
 case_12() {
   export XDG_STATE_HOME="$work/state12"
   export ZMX_SESSION=nemesis-ide-013.2
@@ -385,7 +393,7 @@ case_12() {
   assert_eq "project dir mode" "$(stat -c %a "$project_dir")" 700
   assert_eq ".hcom mode" "$(stat -c %a "$hcom_dir")" 700
   assert_eq "mailbox contents" "$(ls -A "$hcom_dir")" config.toml
-  assert_files_eq "config.toml" "$hcom_dir/config.toml" "$preset"
+  assert_files_eq "config.toml" "$hcom_dir/config.toml" "$mailbox_config"
 }
 
 # 13. --ensure keeps an existing config.toml.
@@ -396,7 +404,7 @@ case_13() {
   local other_dir="$work/state13b/hcom/nemesis/.hcom"
   {
     printf '[x]\na = 1\n'
-    cat "$preset"
+    cat "$mailbox_config"
   } >"$work/want13"
 
   export XDG_STATE_HOME="$work/state13"
@@ -429,10 +437,13 @@ case_13() {
   export XDG_STATE_HOME="$work/state13c"
   mkdir -p "$last_dir"
   printf '[x]\na = 1\n[terminal.presets.zmux]' >"$last_dir/config.toml"
-  cp "$last_dir/config.toml" "$work/before13c"
+  {
+    printf '[x]\na = 1\n[terminal.presets.zmux]\n'
+    cat "$active"
+  } >"$work/want13c"
   run_env "$worktree_dir" --ensure
   assert_eq "heading last, unterminated: exit" "$rc" 0
-  assert_files_eq "heading last, unterminated: config.toml" "$last_dir/config.toml" "$work/before13c"
+  assert_files_eq "heading last, unterminated: config.toml" "$last_dir/config.toml" "$work/want13c"
 }
 
 # 14. Two --ensure runs at once still write the preset once.
@@ -441,7 +452,7 @@ case_14() {
   export ZMX_STUB_LABELS='project=nemesis id=1'
   {
     printf '[x]\na = 1\n'
-    cat "$preset"
+    cat "$mailbox_config"
   } >"$work/want14"
   local round=0
   while [ "$round" -lt 20 ]; do
@@ -501,7 +512,7 @@ case_14b() {
   wait "$holder"
   assert_eq "exit" "$rc" 0
   assert_eq "--ensure finished after the holder let go" "$released" 1
-  assert_files_eq "config.toml" "$project_dir/.hcom/config.toml" "$preset"
+  assert_files_eq "config.toml" "$project_dir/.hcom/config.toml" "$mailbox_config"
 }
 
 # 15. The scope check warns and never fails; there is none without --ensure.
@@ -574,7 +585,60 @@ case_17() {
   assert_only_lines_with_prefix "--: stderr" "$err" 'hcom-env: '
 }
 
-for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 14b 15 16 17; do
+# 18. terminal.active: --ensure sets it when unset, and never overrides it.
+# hcom strips HCOM_TERMINAL from the tools it launches, so the config is the
+# only way a peer an agent asks for opens through the preset.
+ensure_config() { # ensure_config <name> <config.toml content>: --ensure on it
+  local hcom_dir="$work/state18-$1/hcom/nemesis/.hcom"
+  export XDG_STATE_HOME="$work/state18-$1"
+  mkdir -p "$hcom_dir"
+  printf '%s' "$2" >"$hcom_dir/config.toml"
+  run_env "$main_dir" --ensure
+  assert_eq "$1: exit" "$rc" 0
+  assert_eq "$1: stderr" "$err" ''
+  config="$hcom_dir/config.toml"
+}
+
+case_18() {
+  export ZMX_SESSION=nemesis.1
+  export ZMX_STUB_LABELS='project=nemesis id=1'
+  local config=''
+
+  # A mailbox from before: the preset, no active terminal.
+  ensure_config preset-only "$(cat "$preset")"$'\n'
+  cat "$preset" "$active" >"$work/want18a"
+  assert_files_eq "preset-only: config.toml" "$config" "$work/want18a"
+  run_env "$main_dir" --ensure
+  assert_files_eq "preset-only, second --ensure: config.toml" "$config" "$work/want18a"
+
+  # The user's choice stands, with or without the preset.
+  local mine=$'[terminal]\nactive = "kitty"\n'
+  ensure_config user-set "$mine$(cat "$preset")"$'\n'
+  printf '%s' "$mine" | cat - "$preset" >"$work/want18b"
+  assert_files_eq "user-set: config.toml" "$config" "$work/want18b"
+
+  ensure_config user-set-no-preset "$mine"
+  printf '%s' "$mine" | cat - "$preset" >"$work/want18c"
+  assert_files_eq "user-set, no preset: config.toml" "$config" "$work/want18c"
+
+  # A [terminal] table without active gets it there, not a second table.
+  ensure_config table-only $'[ terminal ] # mine\nx = 1\n'
+  {
+    printf '[ terminal ] # mine\nactive = "zmux"\nx = 1\n'
+    cat "$preset"
+  } >"$work/want18d"
+  assert_files_eq "table, no active: config.toml" "$config" "$work/want18d"
+
+  # active under another table is not the terminal's.
+  ensure_config other-table $'[x]\nactive = "kitty"\n'
+  {
+    printf '[x]\nactive = "kitty"\n'
+    cat "$mailbox_config"
+  } >"$work/want18e"
+  assert_files_eq "active elsewhere: config.toml" "$config" "$work/want18e"
+}
+
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 14b 15 16 17 18; do
   run_case "$n"
 done
 

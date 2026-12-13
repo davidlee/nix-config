@@ -8,7 +8,7 @@
 # so `nemesis-ide-013.2` is the worktree `nemesis-ide-013`, in project nemesis.
 #
 # --ensure creates the mailbox under one lock, with the zmux terminal preset
-# hcom opens harnesses through, then checks (DEC-016) that the session runs in
+# hcom opens harnesses through as its active terminal, then checks (DEC-016) that the session runs in
 # a WM-independent scope: a WM restart must not take the channel with it.
 #
 # `@flock@` is substituted by hcom-env.nix. Nothing else is: the harness is
@@ -133,35 +133,74 @@ HCOM_TAG=$identifier
 
 # --- --ensure --------------------------------------------------------------
 
+# The zmux terminal in config.toml: the preset hcom opens harnesses through,
+# and terminal.active naming it. The setting, not HCOM_TERMINAL: hcom strips
+# that variable from the tools it launches, so their peers would never see it.
+terminal_heading='[terminal]'
+active_line='active = "zmux"'
 preset_heading='[terminal.presets.zmux]'
 
-has_preset() { # has_preset <config.toml>
-  local line
-  while IFS= read -r line || [ -n "$line" ]; do
-    if [ "$line" = "$preset_heading" ]; then
-      return 0
-    fi
-  done <"$1"
-  return 1
+# A line as a heading, `[ terminal ] # c` as `[terminal]`; '' for any other.
+heading_of() { # heading_of <line>: sets heading
+  heading=${1%%#*}
+  heading=${heading//[[:space:]]/}
+  case $heading in
+    '['*']') ;;
+    *) heading='' ;;
+  esac
 }
 
-write_preset() {
-  local toml=$HCOM_DIR/config.toml tmp=''
-  if [ -f "$toml" ] && has_preset "$toml"; then
+# What config.toml already holds of the zmux terminal.
+scan_config() { # scan_config <config.toml>: sets has_terminal, has_active, has_preset
+  local line table=''
+  while IFS= read -r line || [ -n "$line" ]; do
+    heading_of "$line"
+    if [ -n "$heading" ]; then
+      table=$heading
+      case $table in
+        "$terminal_heading") has_terminal=1 ;;
+        "$preset_heading") has_preset=1 ;;
+      esac
+    elif [ "$table" = "$terminal_heading" ]; then
+      case ${line//[[:space:]]/} in
+        active=*) has_active=1 ;;
+      esac
+    fi
+  done <"$1"
+}
+
+# Adds what is missing, to a whole new file moved into place; a user's
+# terminal.active stands.
+write_terminal() {
+  local toml=$HCOM_DIR/config.toml tmp='' line
+  has_terminal=0 has_active=0 has_preset=0
+  if [ -f "$toml" ]; then
+    scan_config "$toml"
+  fi
+  if [ "$has_active" = 1 ] && [ "$has_preset" = 1 ]; then
     return
   fi
   tmp=$(mktemp "$HCOM_DIR/config.toml.XXXXXX")
   {
     if [ -f "$toml" ]; then
-      # As it is, but ending in a newline the preset can follow.
+      # As it is, but ending in a newline what is added can follow.
       while IFS= read -r line || [ -n "$line" ]; do
         printf '%s\n' "$line"
+        heading_of "$line"
+        if [ "$has_active" = 0 ] && [ "$heading" = "$terminal_heading" ]; then
+          printf '%s\n' "$active_line"
+        fi
       done <"$toml"
     fi
-    printf '%s\n' "$preset_heading"
-    printf '%s\n' 'binary = "zmx"'
-    printf '%s\n' 'open = "zmx-new --detach bash {script}"'
-    printf '%s\n' 'close = "zmx-new --close {id}"'
+    if [ "$has_terminal" = 0 ]; then
+      printf '%s\n%s\n' "$terminal_heading" "$active_line"
+    fi
+    if [ "$has_preset" = 0 ]; then
+      printf '%s\n' "$preset_heading"
+      printf '%s\n' 'binary = "zmx"'
+      printf '%s\n' 'open = "zmx-new --detach bash {script}"'
+      printf '%s\n' 'close = "zmx-new --close {id}"'
+    fi
   } >"$tmp"
   mv "$tmp" "$toml"
 }
@@ -175,7 +214,7 @@ ensure_mailbox() {
     die "hcom-env: could not lock $PROJECT_DIR/ensure.lock in 10 s; no mailbox"
   fi
   (umask 077 && mkdir -p "$HCOM_DIR")
-  write_preset
+  write_terminal
   exec 9>&-
 }
 
