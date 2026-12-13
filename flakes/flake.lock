@@ -10,11 +10,11 @@
       },
       "locked": {
         "dir": "flakes/agents",
-        "lastModified": 1797124501,
-        "narHash": "sha256-lVZuhHj/0stTIjLchAMQ+4jrSDw3gFHbYTWFirsG1YU=",
+        "lastModified": 1797124626,
+        "narHash": "sha256-Dgn7/gIVXQ1Iis8rCcBEhUShoGko6fQdwcEc94eCNxM=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "59fc50269dde98e4dd0c11295649206e658c566c",
+        "rev": "bd41eb557ba600f42f9085629638f9535fa14f19",
         "type": "github"
       },
       "original": {
@@ -1927,11 +1927,11 @@
       },
       "locked": {
         "dir": "flakes/emacs",
-        "lastModified": 1796989740,
-        "narHash": "sha256-EFCOqHlrOaxO0Gm4kUlJe9kQHFN1zoDqI3Gg5RLSuPg=",
+        "lastModified": 1797124626,
+        "narHash": "sha256-Dgn7/gIVXQ1Iis8rCcBEhUShoGko6fQdwcEc94eCNxM=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "bcb2cb464b3766ad5105c2630e6c9fd489d71150",
+        "rev": "bd41eb557ba600f42f9085629638f9535fa14f19",
         "type": "github"
       },
       "original": {
@@ -3448,11 +3448,11 @@
         "www": "www"
       },
       "locked": {
-        "lastModified": 1796865790,
-        "narHash": "sha256-+wQX42Urbdb0eisWC303JiI3q3KuYvz7skbE3eQpXXI=",
+        "lastModified": 1797124677,
+        "narHash": "sha256-SOum69/8LzBkBBB9abgVcwaat0XwPt51Ir6gQOqX5po=",
         "ref": "refs/heads/main",
-        "rev": "aa8cf08a25fed9e80fdfb1d8ea31be08c5f2cb04",
-        "revCount": 71,
+        "rev": "ce1bdd991716e571fc1608ba19ef843d54081be7",
+        "revCount": 72,
         "type": "git",
         "url": "ssh://git@github.com/davidlee/oubliette-fleet"
       },
@@ -4440,11 +4440,11 @@
       },
       "locked": {
         "dir": "flakes/dev-tools",
-        "lastModified": 1796865729,
-        "narHash": "sha256-bLzJp9S0cZXbjlwNycjZx7PwklMWp8iOaZe5cOxQLN4=",
+        "lastModified": 1797124626,
+        "narHash": "sha256-Dgn7/gIVXQ1Iis8rCcBEhUShoGko6fQdwcEc94eCNxM=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "6ca7a0ba8948eb0ab36d7ad2ff1ebf3bd668cd69",
+        "rev": "bd41eb557ba600f42f9085629638f9535fa14f19",
         "type": "github"
       },
       "original": {
@@ -5071,11 +5071,11 @@
     },
     "nixpkgs-stable": {
       "locked": {
-        "lastModified": 1796759870,
-        "narHash": "sha256-VOpY2+ZkjM73wWLzA8h/wH6K6oCNd0xkPz/pTEQ4uPE=",
+        "lastModified": 1797089183,
+        "narHash": "sha256-8pBgmprtVWV3hA7J31K7NwHl9W8G9B27mjrBEAHa/yM=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
+        "rev": "ff8c1669a92f2e940794464130164ea73ed8c9a6",
         "type": "github"
       },
       "original": {
@@ -6028,11 +6028,11 @@
     },
     "nixpkgs_6": {
       "locked": {
-        "lastModified": 1796541329,
-        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
@@ -6731,11 +6731,11 @@
         "zig-overlay": "zig-overlay_3"
       },
       "locked": {
-        "lastModified": 1796864401,
-        "narHash": "sha256-4X3EnEiHELAaujGnj4J/4OMiX4eXO8X7CRgZ+FocyPs=",
+        "lastModified": 1797123602,
+        "narHash": "sha256-edxe+z1Rf6OJDQCiCtpFI0txvA3H3ZBu/fiCjxzcl/0=",
         "ref": "refs/heads/main",
-        "rev": "3cb3556c2677f0275ced4455388bc4d05ca1b0bd",
-        "revCount": 302,
+        "rev": "435beeeeb4f2df98a84a566a8e6d7a185a2765fc",
+        "revCount": 310,
         "type": "git",
         "url": "ssh://git@github.com/davidlee/notes"
       },
@@ -6870,11 +6870,11 @@
         "nixpkgs-darwin-x64": "nixpkgs-darwin-x64"
       },
       "locked": {
-        "lastModified": 1796865164,
-        "narHash": "sha256-KO9/hDcxASl1EIDgzz9Aw0knnE/QrHuRa+3KwRLP+b0=",
+        "lastModified": 1797121802,
+        "narHash": "sha256-xHYiak51iE4Yfbc66N35hPa6C0IplDDfYoGSxvR6sHw=",
         "owner": "earendil-works",
         "repo": "pi",
-        "rev": "a07f283bfd26f84f628b9ea858e5b4c408b10901",
+        "rev": "267cac78c0265aa6d603b9d3fe998c889dd930d6",
         "type": "github"
       },
       "original": {
@@ -7566,11 +7566,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796853601,
-        "narHash": "sha256-eXV1qoVNMTAkpLHcQomXjJPBj795VbNxofA+ibK8j78=",
+        "lastModified": 1797112802,
+        "narHash": "sha256-ehQ8/sKDYRXJptH5CuNEarFurebGPD5aUzLGPhBjNzU=",
         "ref": "refs/heads/main",
-        "rev": "79e1f6fb73e2758cfbc4cf831582706a5ebb38ac",
-        "revCount": 282,
+        "rev": "8b3be52a87d18a20aadc420fe625bffe4f55877d",
+        "revCount": 292,
         "type": "git",
         "url": "ssh://git@github.com/davidlee/satan-corpus"
       },
@@ -8813,11 +8813,11 @@
         "xdg-desktop-portal-umbriel": "xdg-desktop-portal-umbriel"
       },
       "locked": {
-        "lastModified": 1797121858,
-        "narHash": "sha256-whAmosep+FyDcsR0YMv/2Mhke23+D5Jbzrn52Ne9R88=",
+        "lastModified": 1797122908,
+        "narHash": "sha256-215dbJ8DTncuzPLhYhUcvUKsSN2Ah1VgmuSyt87dY3w=",
         "ref": "refs/heads/main",
-        "rev": "1b8390998485c2fa18f95f01620b3b3a112433a6",
-        "revCount": 1948,
+        "rev": "9c9f77caf8354d5d1046a5ec890c2457c9f6efbc",
+        "revCount": 1949,
         "type": "git",
         "url": "https://github.com/noctalia-dev/umbriel"
       },
