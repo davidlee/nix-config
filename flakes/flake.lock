@@ -10,11 +10,11 @@
       },
       "locked": {
         "dir": "flakes/agents",
-        "lastModified": 1796989740,
-        "narHash": "sha256-EFCOqHlrOaxO0Gm4kUlJe9kQHFN1zoDqI3Gg5RLSuPg=",
+        "lastModified": 1797124501,
+        "narHash": "sha256-lVZuhHj/0stTIjLchAMQ+4jrSDw3gFHbYTWFirsG1YU=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "bcb2cb464b3766ad5105c2630e6c9fd489d71150",
+        "rev": "59fc50269dde98e4dd0c11295649206e658c566c",
         "type": "github"
       },
       "original": {
@@ -3914,11 +3914,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1796842283,
-        "narHash": "sha256-JjubZlT56sJFzKNVwltl42tHGHgGxnZn20Au5ANEyOY=",
+        "lastModified": 1797070823,
+        "narHash": "sha256-/B+y7dI1eHfbuZ7MEiYqpQCgeBhGR4QiaCD9+ceXsrM=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "f46e5c53ed027aa52192272dc151e9666922f3ff",
+        "rev": "58a16a31ac76f5b75393c8351f836236ea570650",
         "type": "github"
       },
       "original": {
@@ -5327,11 +5327,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796541329,
-        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
