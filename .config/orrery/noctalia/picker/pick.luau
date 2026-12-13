@@ -6,12 +6,20 @@
 --
 -- It runs SOURCE, shows its items as KIND says, and runs ACTION with the chosen
 -- item's designator ("@id") appended: the list | pick | act pipeline, with the
--- pick in a panel. Nothing goes back to the caller.
+-- pick in a panel. Nothing goes back to the caller. An optional DELETE (argv)
+-- runs the same way on Delete, and the panel stays open over SOURCE fetched again.
 
 local ICON_PX = 28
 local INDENT_PX = 18
 local CARET_PX = 16
 local MAX_ROWS = 80
+-- Rows have fixed heights, so the list's height is known from its rows: two
+-- lines (title and subtitle) or one (a row with no subtitle).
+local TWO_LINE_PX = 46
+local ONE_LINE_PX = 30
+local ROW_GAP_PX = 2
+local LIST_SLACK_PX = 16 -- the scroll's own inset, found by trying
+local LIST_MAX_PX = 1240 -- what fits in the manifest's max_height, less the header
 
 local request, problem
 local items, shown, query, selected = {}, {}, "", 1
@@ -20,6 +28,7 @@ local windowsById = {}
 local collapsed = {}
 local icons = {}
 local opens = 0
+local listPx -- the list's height, fixed when the source arrives
 
 local function str(value)
   if type(value) == "string" and value ~= "" then
@@ -36,6 +45,11 @@ local function iconFor(appId)
     icons[appId] = noctalia.appIconPath(appId, ICON_PX) or false
   end
   return icons[appId] or nil
+end
+
+-- A window no context holds.
+local function orphan(w)
+  return #(w.contexts or {}) == 0
 end
 
 local function contextNamesOf(ids)
@@ -145,16 +159,17 @@ local function containerStep(step)
 end
 
 -- How each kind of item reads: TEXT is what the query matches, ROW what a row
--- shows, and ORDERS the sorts Tab cycles through, by a numeric FIELD, smallest
--- first. An order whose field the source does not serve is skipped. START is
--- the row selected while the query is empty.
+-- shows, and VIEWS what Tab cycles through. A view sorts by a numeric FIELD,
+-- smallest first, keeps only the items KEEP accepts, or both; a view whose
+-- field the source does not serve is skipped. A view's START is the row
+-- selected while the query is empty.
 --
 -- A kind may also have LOOKUP, a second query fetched on open for ROW to read;
 -- LOAD, which turns the source's JSON into items; ROWS, which replaces the
--- order and the fuzzy ranking; FIRST, the row ROWS selects first; and KEYS,
+-- view and the fuzzy ranking; FIRST, the row ROWS selects first; and KEYS,
 -- handlers by chord for the selected item. A handler returns the item to
--- select after it, or nil when the key does nothing there (then Enter picks
--- and Tab cycles the order, as for every kind).
+-- select after it, or nil when the key does nothing there (then Enter picks,
+-- Tab cycles the view and Delete runs the request's DELETE, as for every kind).
 local kinds = {
   window = {
     lookup = {
@@ -173,11 +188,17 @@ local kinds = {
       return {
         icon = iconFor(str(w.app_id)),
         glyph = "app-window",
+        muted = orphan(w),
         title = str(w.title) or str(w.app_id) or w.id,
         subtitle = str(w.app_id) or "",
         badge = (#where > 0 and table.concat(where, " · ") or "orphan") .. (w.focused and "  ●" or ""),
+        badgeColor = orphan(w) and "tertiary" or nil,
       }
     end,
+    views = {
+      { name = "all", label = "All windows" },
+      { name = "orphans", label = "Orphans only", keep = orphan },
+    },
   },
   context = {
     text = function(c)
@@ -191,7 +212,7 @@ local kinds = {
         badge = tostring(c.position) .. (c.current and "  ●" or ""),
       }
     end,
-    orders = {
+    views = {
       { name = "sequence", label = "In sequence", field = "position" },
       { name = "recent", label = "Most recent", field = "recency", start = 2 },
     },
@@ -236,7 +257,7 @@ local kinds = {
           caret = collapsible(item) and ((query == "" and collapsed[item.id]) and "chevron-right" or "chevron-down") or nil,
           glyph = "layout-columns",
           title = treeLabel(item),
-          subtitle = "",
+          subtitle = nil,
           badge = treeWeight(item),
         }
       end
@@ -270,6 +291,10 @@ local kinds = {
         local next = rows[index + 1]
         return (next and next.parent == item) and next or nil
       end,
+      -- Delete runs on a window only: a container stays.
+      delete = function(item)
+        return item.kind ~= "window" and item or nil
+      end,
       ["shift+left"] = foldAll(true),
       ["shift+right"] = foldAll(nil),
       tab = containerStep(1),
@@ -290,82 +315,90 @@ local function kind()
   return request and kinds[request.kind]
 end
 
--- The order chosen for each kind, by name, kept across opens and restarts.
-local orderNames = {}
+-- The view chosen for each kind, by name, kept across opens and restarts.
+local viewNames = {}
 
-local function ordersPath()
+local function viewsPath()
   local dir = noctalia.pluginDataDir()
-  return dir and (dir .. "/orders.json")
+  return dir and (dir .. "/views.json")
 end
 
-local function loadOrderNames()
-  local path = ordersPath()
+local function loadViewNames()
+  local path = viewsPath()
   local raw = path and noctalia.readFile(path)
   local value = raw and noctalia.json.decode(raw)
-  orderNames = type(value) == "table" and value or {}
+  viewNames = type(value) == "table" and value or {}
 end
 
-local function saveOrderNames()
-  local path = ordersPath()
+local function saveViewNames()
+  local path = viewsPath()
   if path then
-    noctalia.writeFile(path, noctalia.json.encode(orderNames))
+    noctalia.writeFile(path, noctalia.json.encode(viewNames))
   end
 end
 
-local function orders()
+local function views()
   local served = {}
-  for _, order in ipairs(kind() and kind().orders or {}) do
-    if items[1] == nil or type(items[1][order.field]) == "number" then
-      table.insert(served, order)
+  for _, view in ipairs(kind() and kind().views or {}) do
+    if not view.field or items[1] == nil or type(items[1][view.field]) == "number" then
+      table.insert(served, view)
     end
   end
   return served
 end
 
-local function currentOrder()
-  local served = orders()
-  for _, order in ipairs(served) do
-    if order.name == orderNames[request.kind] then
-      return order
+local function currentView()
+  local served = views()
+  for _, view in ipairs(served) do
+    if view.name == viewNames[request.kind] then
+      return view
     end
   end
   return served[1]
 end
 
-local function cycleOrder()
-  local served = orders()
+local function cycleView()
+  local served = views()
   if #served < 2 then
     return
   end
   local next = served[1]
-  for index, order in ipairs(served) do
-    if order == currentOrder() then
+  for index, view in ipairs(served) do
+    if view == currentView() then
       next = served[index % #served + 1]
     end
   end
-  orderNames[request.kind] = next.name
-  saveOrderNames()
+  viewNames[request.kind] = next.name
+  saveViewNames()
 end
 
-local function ordered()
-  local order = currentOrder()
-  if not order then
+-- The items as the current view has them: kept, then sorted.
+local function viewed()
+  local view = currentView()
+  if not view then
     return items
   end
-  local out = table.clone(items)
-  table.sort(out, function(a, b)
-    return a[order.field] < b[order.field]
-  end)
+  local out = {}
+  for _, item in ipairs(items) do
+    if not view.keep or view.keep(item) then
+      table.insert(out, item)
+    end
+  end
+  if view.field then
+    table.sort(out, function(a, b)
+      return a[view.field] < b[view.field]
+    end)
+  end
   return out
 end
 
 local function resetSelection()
-  local order, first = currentOrder(), kind() and kind().first
-  selected = (first and first(kind().rows(items))) or (query == "" and order and order.start) or 1
+  local view, first = currentView(), kind() and kind().first
+  selected = (first and first(kind().rows(items))) or (query == "" and view and view.start) or 1
 end
 
 local function matching()
-  local base = ordered()
+  local base = viewed()
   if query == "" then
     return base
   end
@@ -389,7 +422,7 @@ local function matching()
   return out
 end
 
--- The rows to show: the kind's own, or its items ordered and ranked.
+-- The rows to show: the kind's own, or its items as viewed and ranked.
 local function visibleItems()
   local k = kind()
   if not k then
@@ -411,6 +444,20 @@ end
 
 local press -- a chord on the selected row, defined with the keys below
 
+local function rowHeight(r)
+  return r.subtitle and TWO_LINE_PX or ONE_LINE_PX
+end
+
+-- The height of ROWS as a list, up to what the panel holds. Fixed while the
+-- panel is open: it is centred, so a resize moves the search box.
+local function listHeight(rows)
+  local px = LIST_SLACK_PX
+  for index = 1, math.min(#rows, MAX_ROWS) do
+    px += rowHeight(kind().row(rows[index])) + ROW_GAP_PX
+  end
+  return math.min(px, LIST_MAX_PX)
+end
+
 local function rowKey(index)
   return "row-" .. index .. (index == selected and "|sel" or "")
 end
@@ -424,15 +471,17 @@ local function rowView(item, index)
     table.insert(cells, r.caret and ui.glyph({ name = r.caret, size = CARET_PX, width = CARET_PX, color = "on_surface_variant" })
       or ui.box({ width = CARET_PX, height = 1 }))
   end
-  table.insert(cells, r.icon and ui.image({ path = r.icon, width = ICON_PX, height = ICON_PX, fit = "contain" })
-    or ui.glyph({ name = r.glyph, size = 22, color = "on_surface_variant" }))
+  local leadOpacity = r.muted and 0.5 or 1 -- opacity keeps its last value, so always set
+  table.insert(cells, r.icon and ui.image({ path = r.icon, width = ICON_PX, height = ICON_PX, fit = "contain", opacity = leadOpacity })
+    or ui.glyph({ name = r.glyph, size = 22, color = "on_surface_variant", opacity = leadOpacity }))
   table.insert(cells, ui.column({ gap = 2, flexGrow = 1 }, {
     ui.label({ text = r.title, maxLines = 1, color = on and "primary" or "on_surface" }),
-    ui.label({ text = r.subtitle, maxLines = 1, fontSize = 11, color = "on_surface_variant" }),
+    r.subtitle and ui.label({ text = r.subtitle, maxLines = 1, fontSize = 11, color = "on_surface_variant" }) or nil,
   }))
-  table.insert(cells, ui.label({ text = r.badge, maxLines = 1, fontSize = 11, color = "on_surface_variant" }))
+  table.insert(cells, ui.label({ text = r.badge, maxLines = 1, fontSize = 11, color = r.badgeColor or "on_surface_variant" }))
   return ui.row({
     key = rowKey(index),
+    height = rowHeight(r),
     gap = 10,
     align = "center",
     paddingH = 10,
@@ -458,7 +507,7 @@ local function render()
     ui.row({ gap = 8, align = "center" }, {
       ui.label({ text = (request and str(request.prompt)) or "Pick", fontSize = 15, fontWeight = "bold" }),
       ui.label({
-        text = (#orders() > 1 and currentOrder()) and (currentOrder().label .. "  ·  Tab") or "",
+        text = (#views() > 1 and currentView()) and (currentView().label .. "  ·  Tab") or "",
         fontSize = 11,
         color = "on_surface_variant",
       }),
@@ -483,8 +532,16 @@ local function render()
         render()
       end,
     }),
-    ui.scroll({ key = "rows", flexGrow = 1, gap = 2, align = "stretch", revealKey = rowKey(selected) }, rows),
+    -- A column holds the list's height: noctalia sizes a scroll by its rows alone.
+    ui.column({ height = listPx, flexGrow = 1, align = "stretch" }, {
+      ui.scroll({ key = "rows", flexGrow = 1, gap = ROW_GAP_PX, align = "stretch", revealKey = rowKey(selected) }, rows),
+    }),
   }))
+end
+
+-- The source's JSON as the kind's items.
+local function loadItems(value)
+  items = kind().load and kind().load(value) or value
 end
 
 -- Run ARGV and hand its decoded JSON to TAKE, unless the panel has been opened again since.
@@ -511,14 +568,29 @@ end
 
 local moves = { up = -1, down = 1, ["ctrl+p"] = -1, ["ctrl+n"] = 1 }
 
+-- Delete: run the request's DELETE on the selected item, then fetch the
+-- source again. The panel stays open, and the selection stays on its row.
+local function deleteSelected()
+  local item = shown[selected]
+  if not (item and request.delete) then
+    return
+  end
+  local argv = table.clone(request.delete)
+  table.insert(argv, "@" .. item.id)
+  noctalia.runAsync(argv, function()
+    fetch(request.source, loadItems)
+  end)
+end
+
 -- What a chord does when the kind's handler does not act.
 local defaults = {
   enter = choose,
   tab = function()
-    cycleOrder()
+    cycleView()
     resetSelection()
     render()
   end,
+  delete = deleteSelected,
 }
 
 -- The kind's handler for CHORD, where it acts on the selected row; else the default.
@@ -548,13 +620,14 @@ end
 
 function onOpen(context)
   opens += 1
-  loadOrderNames()
+  loadViewNames()
   items, shown, query, selected, problem = {}, {}, "", 1, nil
-  windowsById, collapsed = {}, {}
+  windowsById, collapsed, listPx = {}, {}, nil
   local decoded, err = noctalia.json.decode(context or "")
   request = decoded
   if type(request) ~= "table" or not kinds[request.kind]
-    or type(request.source) ~= "table" or type(request.action) ~= "table" then
+    or type(request.source) ~= "table" or type(request.action) ~= "table"
+    or (request.delete ~= nil and type(request.delete) ~= "table") then
     request = nil
     problem = "bad request: " .. tostring(err or context)
     render()
@@ -565,7 +638,8 @@ function onOpen(context)
     fetch(lookup.argv, lookup.take)
   end
   fetch(request.source, function(value)
-    items = kind().load and kind().load(value) or value
+    loadItems(value)
+    listPx = listHeight(visibleItems())
     resetSelection()
   end)
   render()

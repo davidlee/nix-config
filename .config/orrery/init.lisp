@@ -125,13 +125,15 @@
 ;; shows its items as KIND ("window", "context" or "tree") says, and runs
 ;; ACTION with the chosen item's @id appended: the same list | pick | act as
 ;; above, with icons, contexts and fuzzy search. The tree comes indented, its
-;; containers expand and collapse, and no `@id` is cut out of a line. ~S writes
-;; a string as JSON does, for the plain strings here; none may hold a ', which
-;; ends the shell quote.
-(defun panel-picker (kind prompt source action)
-  "The shell line that opens orrery's noctalia picker over SOURCE, for ACTION."
-  (format nil "noctalia msg panel-open orrery/picker:pick '{\"kind\":~S,\"prompt\":~S,\"source\":[~{~S~^,~}],\"action\":[~{~S~^,~}]}'"
-          kind prompt source action))
+;; containers expand and collapse, and no `@id` is cut out of a line. DELETE,
+;; when given, runs on Delete the way ACTION runs on Enter, and the panel stays
+;; open. ~S writes a string as JSON does, for the plain strings here; none may
+;; hold a ', which ends the shell quote.
+(defun panel-picker (kind prompt source action &optional delete)
+  "The shell line that opens orrery's noctalia picker over SOURCE, for ACTION,
+and DELETE when given."
+  (format nil "noctalia msg panel-open orrery/picker:pick '{\"kind\":~S,\"prompt\":~S,\"source\":[~{~S~^,~}],\"action\":[~{~S~^,~}]~@[,\"delete\":[~{~S~^,~}]~]}'"
+          kind prompt source action delete))
 
 ;; CONTEXTS with each context's recency, so the picker can sort by use as well
 ;; as by sequence (Tab toggles). Two reaches into internals, WM-CONTEXTS (most
@@ -149,17 +151,27 @@ context, 2 for the one used before it, and so on."
           collect (append (orrery.commands::context-item context position)
                           (list :recency (1+ (position context recent)))))))
 
+;; Attach, then focus: ATTACH-WINDOW leaves a window the context already holds
+;; alone, silently, so picking one used to do nothing. Now it is focused, ready
+;; to swap. The picker appends the @id, which sh hands the line as $1.
+;; Promotion candidate: ATTACH-WINDOW focusing a window already held.
+(defparameter *attach-and-focus*
+  '("sh" "-c" "orrery attach-window \"$1\" && orrery focus-window \"$1\"" "sh"))
+
 (define-shell-commands
   (pick-window-panel
-   (panel-picker "window" "Attach a window" '("orrery" "--json" "windows") '("orrery" "attach-window"))
-   "Pick a window in orrery's noctalia panel and attach it to the current context.")
+   (panel-picker "window" "Attach a window" '("orrery" "--json" "windows") *attach-and-focus*)
+   "Pick a window in orrery's noctalia panel, attach it to the current context and
+focus it; one the context already holds is just focused.")
   (pick-context-panel
    (panel-picker "context" "Switch context" '("orrery" "--json" "contexts-with-recency")
                  '("orrery" "switch-context"))
    "Pick a context in orrery's noctalia panel and switch to it.")
   (pick-tree-panel
-   (panel-picker "tree" "Focus a window" '("orrery" "--json" "tree") '("orrery" "focus-window"))
-   "Show the current context's tree in orrery's noctalia panel; pick a window to focus it."))
+   (panel-picker "tree" "Focus a window" '("orrery" "--json" "tree") '("orrery" "focus-window")
+                 '("orrery" "detach-window"))
+   "Show the current context's tree in orrery's noctalia panel; pick a window to focus
+it, or press Delete to detach it from the context."))
 
 
 ;; stuff the shell provides
