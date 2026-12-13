@@ -166,6 +166,9 @@ done
 printf 'env:HCOM_DIR=%s\n' "${HCOM_DIR-}" >>"$FAKE_TOOL_LOG"
 printf 'env:HCOM_TAG=%s\n' "${HCOM_TAG-}" >>"$FAKE_TOOL_LOG"
 printf 'env:HCOM_TERMINAL=%s\n' "${HCOM_TERMINAL-}" >>"$FAKE_TOOL_LOG"
+if [ -n "${JAIL_HCOM_ENROL+x}" ]; then
+  printf 'env:JAIL_HCOM_ENROL=%s\n' "$JAIL_HCOM_ENROL" >>"$FAKE_TOOL_LOG"
+fi
 exit "${FAKE_TOOL_EXIT:-0}"
 TOOL
 } >"$work/bin/faketool"
@@ -332,7 +335,36 @@ case_6() {
   assert_no_log "fake hcom" "$hcom_log"
 }
 
-for n in 1 2 3 4 5 6; do
+# 7. An ambient JAIL_HCOM_ENROL reaches neither hcom nor the bare tool: only
+# hcom-env --enrol sets it, for a jail launcher (SL-001 PHASE-05 review F10).
+case_7() {
+  fresh_logs 7
+  export JAIL_HCOM_ENROL=1
+  export ZMX_SESSION=nemesis.1
+  export ZMX_STUB_LABELS='project=nemesis id=1'
+  local hcom_dir="$work/state/hcom/nemesis/.hcom"
+  run_hcom_run "$main_dir" faketool x
+  assert_eq "exit" "$rc" 0
+  {
+    printf 'faketool\n--run-here\n--go\n--\nx\n'
+    printf 'env:HCOM_DIR=%s\n' "$hcom_dir"
+    printf 'env:HCOM_TAG=nemesis\n'
+    printf 'env:HCOM_TERMINAL=zmux\n'
+  } >"$work/want7"
+  assert_files_eq "fake hcom argv and env" "$hcom_log" "$work/want7"
+  fresh_logs 7b
+  unset ZMX_SESSION
+  run_hcom_run "$main_dir" faketool y
+  {
+    printf 'y\n'
+    printf 'env:HCOM_DIR=\n'
+    printf 'env:HCOM_TAG=\n'
+    printf 'env:HCOM_TERMINAL=\n'
+  } >"$work/want7b"
+  assert_files_eq "faketool argv and env (no session)" "$tool_log" "$work/want7b"
+}
+
+for n in 1 2 3 4 5 6 7; do
   run_case "$n"
 done
 

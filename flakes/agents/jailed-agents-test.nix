@@ -9,17 +9,18 @@
     pkgs.writeShellScriptBin name ''
       exit 0
     '';
-  fakeAgents = {
+  agentSetOf = mk: {
     packages.${system} = {
-      pi = fakeAgent "pi";
-      crush = fakeAgent "crush";
-      opencode = fakeAgent "opencode";
-      claude-code = fakeAgent "claude";
-      codex = fakeAgent "codex";
-      gemini-cli = fakeAgent "gemini";
-      eca = fakeAgent "eca";
+      pi = mk "pi";
+      crush = mk "crush";
+      opencode = mk "opencode";
+      claude-code = mk "claude";
+      codex = mk "codex";
+      gemini-cli = mk "gemini";
+      eca = mk "eca";
     };
   };
+  fakeAgents = agentSetOf fakeAgent;
   mkAgents = extra:
     import ./jailed-agents.nix (
       {
@@ -530,6 +531,71 @@
     literals = ["satan-runner"];
     tokens = ["/run/user/[0-9]+/?"];
     controlBind = "--bind /run/user/1000 /run/user/1000";
+  };
+
+  # hcom enrolment (SL-001 PHASE-06). The harness and hcom record their argv
+  # into $PROBE_OUT, so the dispatcher's entry can be run on its own.
+  recordingAgent = name:
+    pkgs.writeShellScriptBin name ''
+      printf '%s\n' "$@" > "$PROBE_OUT/harness-argv"
+    '';
+  fakeHcom = pkgs.writeShellScriptBin "hcom" ''
+    printf '%s\n' "$@" > "$PROBE_OUT/hcom-argv"
+    ${pkgs.coreutils}/bin/env > "$PROBE_OUT/hcom-env"
+  '';
+  hcomAgents = mkAgents {
+    hcomPackage = fakeHcom;
+    llm-agents = agentSetOf recordingAgent;
+    pkgs = pkgs.extend (_: _: {bubblewrap = fakeBwrap;});
+  };
+  hcomJail = maker: args: hcomAgents.${maker} ({hcom = true;} // args);
+  hcomClaude = hcomJail "makeJailedClaude" {};
+  hcomCodex = hcomJail "makeJailedCodex" {};
+  hcomPi = hcomJail "makeJailedPi" {};
+  # Twin of hcomClaude without the option.
+  hcomOff = hcomAgents.makeJailedClaude {name = "claude-nohcom";};
+  # Each twin of hcomClaude differs in the one mount it is named for.
+  hcomRoLaunch = hcomJail "makeJailedClaude" {
+    name = "claude-rolaunch";
+    readOnlyLaunchDir = true;
+  };
+  hcomNoLaunch = hcomJail "makeJailedClaude" {
+    name = "claude-nolaunch";
+    mountLaunchDir = false;
+  };
+  hcomRwDep = "/tmp/hcom-probe-rw";
+  hcomRoDep = "/tmp/hcom-probe-ro";
+  hcomWorkspace = hcomJail "makeJailedClaude" {
+    name = "claude-ws";
+    workspaceDeps = [hcomRoDep];
+    workspaceDepsRw = [hcomRwDep];
+    workspaceDepsFromEnv = false;
+  };
+  hcomHome = hcomJail "makeJailedClaude" {
+    name = "claude-home";
+    persistedHome = "probe-home";
+  };
+  hcomEphemeral = hcomJail "makeJailedClaude" {
+    name = "claude-eph";
+    ephemeralHome = true;
+  };
+  # Runtime binds of every flavour, added by extraOptions: the enrolment
+  # fragment must run after them. Each source is $RT_<FLAVOUR>, a launch env.
+  hcomRuntimeFlags = {
+    RT_BIND = "--bind";
+    RT_BINDTRY = "--bind-try";
+    RT_DEVBIND = "--dev-bind";
+    RT_DEVBINDTRY = "--dev-bind-try";
+    RT_RO = "--ro-bind";
+  };
+  hcomRuntime = hcomJail "makeJailedClaude" {
+    name = "claude-rt";
+    extraOptions =
+      lib.mapAttrsToList (
+        var: flag:
+          agents.combinators.add-runtime ("RUNTIME_ARGS+=(" + flag + " \"\${" + var + ":-/hcom-probe-unset}\" /rt/" + var + ")")
+      )
+      hcomRuntimeFlags;
   };
 in
   assert noProviderKeyArgs;
@@ -1304,6 +1370,239 @@ in
       grep -Fq -- 'op-unjailed: ' ${opUnjailedClean}
       grep -Fq -- "has the argument '/run'" ${opUnjailedCatches}/testBuildFailure.log
       grep -Fq -- 'probe-scan: ' ${customScan}
+
+      # hcom enrolment (SL-001 PHASE-06): JAIL_HCOM_ENROL, HCOM_DIR, --run-here.
+      # One launch of an hcom jail through the fake bwrap, cwd = $TMPDIR/<label>:
+      # hcom_launch <label> <launcher> [VAR=value ...]. Whatever the request,
+      # it never reaches bwrap's environ, argv or descriptors.
+      hcom_launch() {
+        mkdir -p "$TMPDIR/$1" "$TMPDIR/$1-home"
+        (cd "$TMPDIR/$1" && env -i HOME="$TMPDIR/$1-home" LANG=C.UTF-8 "''${@:3}" "$2" a "b c") \
+          2> "$TMPDIR/$1.err"
+        test -e "$TMPDIR/$1/bwrap-argv"
+        refute test -s "$TMPDIR/$1/bwrap-environ"
+        refute grep -rFq -- JAIL_HCOM_ENROL "$TMPDIR/$1"
+      }
+      hcom_mk() { # <dir>: a well-formed HCOM_DIR
+        mkdir -p "$1"
+        printf 'x\n' > "$1/config.toml"
+        printf 'x\n' > "$1/config.env"
+      }
+      hcom_quiet() { refute grep -Fq -- 'without hcom' "$TMPDIR/$1.err"; }
+      # Not enrolled: the one --unshare-pid (the static one is gone, this is
+      # the fragment's), and none of the hcom words.
+      hcom_plain() {
+        test "$(grep -Fxc -- --unshare-pid "$TMPDIR/$1/bwrap-argv")" = 1
+        grep -Fxq -- --unshare-user "$TMPDIR/$1/bwrap-argv"
+        for w in JAIL_HCOM_ENTRY HCOM_DIR HCOM_TAG; do
+          refute grep -Fxq -- "$w" "$TMPDIR/$1/bwrap-argv"
+        done
+      }
+      # Not enrolled, and said so once: hcom_fell_back <label> <jail name> [reason]
+      hcom_fell_back() {
+        hcom_plain "$1"
+        test "$(wc -l < "$TMPDIR/$1.err")" = 1
+        grep -q -- "^jailed-$2: .*; starting without hcom\$" "$TMPDIR/$1.err"
+        if [ -n "''${3:-}" ]; then grep -Fq -- "$3" "$TMPDIR/$1.err"; fi
+      }
+      # Enrolled: hcom_enrolled <label> <real HCOM_DIR> <tag>. The six words,
+      # contiguous and in this order; no pid namespace of its own, a user one.
+      hcom_enrolled() {
+        printf '%s\n' --bind "$2" "$2" \
+          --ro-bind "$2/config.toml" "$2/config.toml" \
+          --ro-bind "$2/config.env" "$2/config.env" \
+          --setenv HCOM_DIR "$2" --setenv HCOM_TAG "$3" \
+          --setenv JAIL_HCOM_ENTRY 1 > "$TMPDIR/$1.want"
+        awk 'NR == FNR { w[++n] = $0; next } { a[++m] = $0 }
+          END { for (i = 1; i + n - 1 <= m; i++) { ok = 1
+            for (j = 1; j <= n; j++) if (a[i + j - 1] != w[j]) { ok = 0; break }
+            if (ok) exit 0 }
+            exit 1 }' "$TMPDIR/$1.want" "$TMPDIR/$1/bwrap-argv"
+        refute grep -Fxq -- --unshare-pid "$TMPDIR/$1/bwrap-argv"
+        grep -Fxq -- --unshare-user "$TMPDIR/$1/bwrap-argv"
+        hcom_quiet "$1"
+      }
+
+      # EX-1: enrolled, per harness. The sibling directory shares its string
+      # prefix with the launch dir and with HOME, and is under neither.
+      for pair in claude:${hcomClaude}/bin/jailed-claude codex:${hcomCodex}/bin/jailed-codex \
+        pi:${hcomPi}/bin/jailed-pi; do
+        tool="''${pair%%:*}"
+        hcom_mk "$TMPDIR/hc-$tool-hcom"
+        hcom_launch "hc-$tool" "''${pair#*:}" JAIL_HCOM_ENROL=1 HCOM_DIR="$TMPDIR/hc-$tool-hcom" HCOM_TAG=tag-$tool
+        hcom_enrolled "hc-$tool" "$(realpath "$TMPDIR/hc-$tool-hcom")" "tag-$tool"
+      done
+      # The real path stands for the given one, symlink and dots alike.
+      hcom_mk "$TMPDIR/hc-link-real"
+      ln -s "$TMPDIR/hc-link-real" "$TMPDIR/hc-link-lnk"
+      hcom_launch hc-link ${hcomClaude}/bin/jailed-claude JAIL_HCOM_ENROL=1 HCOM_DIR="$TMPDIR/hc-link-lnk/../hc-link-lnk" HCOM_TAG=t
+      hcom_enrolled hc-link "$(realpath "$TMPDIR/hc-link-real")" t
+      refute grep -Fxq -- "$TMPDIR/hc-link-lnk" "$TMPDIR/hc-link/bwrap-argv"
+
+      # Not asked: the same words as with nothing set, ambient HCOM_DIR and
+      # HCOM_TAG or not, and nothing said. Only the value 1 asks.
+      hcom_launch hc-plain ${hcomClaude}/bin/jailed-claude
+      hcom_plain hc-plain
+      hcom_quiet hc-plain
+      cp "$TMPDIR/hc-plain/bwrap-argv" "$TMPDIR/hc-plain.argv"
+      hcom_launch hc-plain ${hcomClaude}/bin/jailed-claude HCOM_DIR="$TMPDIR/hc-claude-hcom" HCOM_TAG=ambient
+      cmp "$TMPDIR/hc-plain.argv" "$TMPDIR/hc-plain/bwrap-argv"
+      refute grep -rFq -- ambient "$TMPDIR/hc-plain"
+      hcom_quiet hc-plain
+      for v in 0 yes true 11 ""; do
+        hcom_launch hc-plain ${hcomClaude}/bin/jailed-claude JAIL_HCOM_ENROL="$v" HCOM_DIR="$TMPDIR/hc-claude-hcom" HCOM_TAG=ambient
+        cmp "$TMPDIR/hc-plain.argv" "$TMPDIR/hc-plain/bwrap-argv"
+        hcom_quiet hc-plain
+      done
+      # A jail without the option: the request changes nothing.
+      hcom_launch hc-off ${hcomOff}/bin/jailed-claude-nohcom JAIL_HCOM_ENROL=1 HCOM_DIR="$TMPDIR/hc-claude-hcom" HCOM_TAG=t
+      hcom_plain hc-off
+      hcom_quiet hc-off
+      refute grep -rFq -- "$TMPDIR/hc-claude-hcom" "$TMPDIR/hc-off"
+
+      # EX-7: HCOM_DIR under a read-write mount is not enrolled, said once.
+      # hcom_refused <label> <jail name> <launcher> <HCOM_DIR> [VAR=value ...]
+      rw_mount="is under read-write mount"
+      hcom_refused() {
+        hcom_launch "$1" "$3" JAIL_HCOM_ENROL=1 HCOM_DIR="$4" HCOM_TAG=t "''${@:5}"
+        hcom_fell_back "$1" "$2" "$rw_mount"
+      }
+      # The launch dir itself, under it, through a symlink, through dots.
+      hcom_mk "$TMPDIR/hc-pwd"
+      hcom_refused hc-pwd claude ${hcomClaude}/bin/jailed-claude "$TMPDIR/hc-pwd"
+      hcom_mk "$TMPDIR/hc-under/deep/er"
+      hcom_refused hc-under claude ${hcomClaude}/bin/jailed-claude "$TMPDIR/hc-under/deep/er"
+      hcom_mk "$TMPDIR/hc-viasym/sub"
+      ln -s "$TMPDIR/hc-viasym/sub" "$TMPDIR/hc-viasym-lnk"
+      hcom_refused hc-viasym claude ${hcomClaude}/bin/jailed-claude "$TMPDIR/hc-viasym-lnk"
+      mkdir -p "$TMPDIR/hc-dots-other"
+      hcom_mk "$TMPDIR/hc-dots/sub"
+      hcom_refused hc-dots claude ${hcomClaude}/bin/jailed-claude "$TMPDIR/hc-dots-other/../hc-dots/sub"
+      # codex and pi check the same.
+      hcom_mk "$TMPDIR/hc-pwd-codex"
+      hcom_refused hc-pwd-codex codex ${hcomCodex}/bin/jailed-codex "$TMPDIR/hc-pwd-codex"
+      hcom_mk "$TMPDIR/hc-pwd-pi"
+      hcom_refused hc-pwd-pi pi ${hcomPi}/bin/jailed-pi "$TMPDIR/hc-pwd-pi"
+
+      # A read-write workspace dep, static: the dep, under it, through a
+      # symlink. Its read-only twin enrols.
+      mkdir -p ${hcomRwDep} ${hcomRoDep}
+      hcom_mk ${hcomRwDep}/proj
+      hcom_refused hc-wsrw claude-ws ${hcomWorkspace}/bin/jailed-claude-ws ${hcomRwDep}/proj
+      hcom_mk ${hcomRwDep}
+      hcom_refused hc-wsrw-eq claude-ws ${hcomWorkspace}/bin/jailed-claude-ws ${hcomRwDep}
+      ln -s ${hcomRwDep}/proj "$TMPDIR/hcl-wsrw-lnk"
+      hcom_refused hc-wsrw-lnk claude-ws ${hcomWorkspace}/bin/jailed-claude-ws "$TMPDIR/hcl-wsrw-lnk"
+      hcom_mk ${hcomRoDep}/proj
+      hcom_launch hc-wsro ${hcomWorkspace}/bin/jailed-claude-ws JAIL_HCOM_ENROL=1 HCOM_DIR=${hcomRoDep}/proj HCOM_TAG=t
+      hcom_enrolled hc-wsro "$(realpath ${hcomRoDep}/proj)" t
+      # The launch dir mounted read-only, or not at all, is no read-write mount.
+      hcom_mk "$TMPDIR/hc-rolaunch"
+      hcom_launch hc-rolaunch ${hcomRoLaunch}/bin/jailed-claude-rolaunch JAIL_HCOM_ENROL=1 HCOM_DIR="$TMPDIR/hc-rolaunch" HCOM_TAG=t
+      hcom_enrolled hc-rolaunch "$(realpath "$TMPDIR/hc-rolaunch")" t
+      hcom_mk "$TMPDIR/hc-nolaunch/sub"
+      hcom_launch hc-nolaunch ${hcomNoLaunch}/bin/jailed-claude-nolaunch JAIL_HCOM_ENROL=1 HCOM_DIR="$TMPDIR/hc-nolaunch/sub" HCOM_TAG=t
+      hcom_enrolled hc-nolaunch "$(realpath "$TMPDIR/hc-nolaunch/sub")" t
+      # The persisted home is a read-write mount; an ephemeral one is not.
+      home_sub=.local/share/jail.nix/home/probe-home/x
+      hcom_mk "$TMPDIR/hc-home-home/$home_sub"
+      hcom_refused hc-home claude-home ${hcomHome}/bin/jailed-claude-home "$TMPDIR/hc-home-home/$home_sub"
+      hcom_mk "$TMPDIR/hc-eph-home/$home_sub"
+      hcom_launch hc-eph ${hcomEphemeral}/bin/jailed-claude-eph JAIL_HCOM_ENROL=1 HCOM_DIR="$TMPDIR/hc-eph-home/$home_sub" HCOM_TAG=t
+      hcom_enrolled hc-eph "$(realpath "$TMPDIR/hc-eph-home/$home_sub")" t
+
+      # Runtime binds added by extraOptions, each flavour: the fragment runs
+      # after them, or it cannot see them. Every RT_* source is a launch env.
+      rt="$TMPDIR/hc-rtsrc"
+      for var in RT_BIND RT_BINDTRY RT_DEVBIND RT_DEVBINDTRY; do
+        hcom_mk "$rt/$var/proj"
+        hcom_refused "hc-$var" claude-rt ${hcomRuntime}/bin/jailed-claude-rt "$rt/$var/proj" "$var=$rt/$var"
+        grep -Fxq -- "$rt/$var" "$TMPDIR/hc-$var/bwrap-argv" # the bind is really there
+      done
+      # A runtime mount that is a symlink: its target is the mount.
+      hcom_mk "$TMPDIR/hc-rtreal/proj"
+      ln -s "$TMPDIR/hc-rtreal" "$TMPDIR/hcl-rtlnk"
+      hcom_refused hc-rtlnk claude-rt ${hcomRuntime}/bin/jailed-claude-rt "$TMPDIR/hc-rtreal/proj" RT_BIND="$TMPDIR/hcl-rtlnk"
+      # Controls: a read-only runtime bind, and read-write ones elsewhere.
+      hcom_mk "$rt/RT_RO/proj"
+      hcom_launch hc-rtro ${hcomRuntime}/bin/jailed-claude-rt JAIL_HCOM_ENROL=1 HCOM_DIR="$rt/RT_RO/proj" HCOM_TAG=t RT_RO="$rt/RT_RO"
+      hcom_enrolled hc-rtro "$(realpath "$rt/RT_RO/proj")" t
+      hcom_mk "$TMPDIR/hc-rtelse-hcom"
+      hcom_launch hc-rtelse ${hcomRuntime}/bin/jailed-claude-rt JAIL_HCOM_ENROL=1 HCOM_DIR="$TMPDIR/hc-rtelse-hcom" HCOM_TAG=t RT_BIND="$rt/RT_BIND" RT_DEVBIND="$rt/RT_DEVBIND"
+      hcom_enrolled hc-rtelse "$(realpath "$TMPDIR/hc-rtelse-hcom")" t
+      # The fragment's words come after the caller's runtime ones.
+      test "$(grep -nFx -- "$rt/RT_BIND" "$TMPDIR/hc-rtelse/bwrap-argv" | head -1 | cut -d: -f1)" -lt \
+        "$(grep -nFx -- HCOM_DIR "$TMPDIR/hc-rtelse/bwrap-argv" | head -1 | cut -d: -f1)"
+
+      # Ill-formed: each falls back, said once, with no reason about mounts.
+      ill() { # <label> <HCOM_DIR> <HCOM_TAG>
+        hcom_launch "$1" ${hcomClaude}/bin/jailed-claude JAIL_HCOM_ENROL=1 HCOM_DIR="$2" HCOM_TAG="$3"
+        hcom_fell_back "$1" claude
+        refute grep -Fq -- "$rw_mount" "$TMPDIR/$1.err"
+      }
+      hcom_mk "$TMPDIR/hcd-ill-ok"
+      ill hc-ill-tag "$TMPDIR/hcd-ill-ok" ""
+      ill hc-ill-gone "$TMPDIR/hcd-ill-gone" t
+      : > "$TMPDIR/hcd-ill-file"
+      ill hc-ill-file "$TMPDIR/hcd-ill-file" t
+      hcom_mk "$TMPDIR/hcd-ill-noenv"
+      rm "$TMPDIR/hcd-ill-noenv/config.env"
+      ill hc-ill-noenv "$TMPDIR/hcd-ill-noenv" t
+      hcom_mk "$TMPDIR/hcd-ill-notoml"
+      rm "$TMPDIR/hcd-ill-notoml/config.toml"
+      ill hc-ill-notoml "$TMPDIR/hcd-ill-notoml" t
+      hcom_mk "$TMPDIR/hcd-ill-lnk"
+      rm "$TMPDIR/hcd-ill-lnk/config.env"
+      ln -s "$TMPDIR/hcd-ill-ok/config.env" "$TMPDIR/hcd-ill-lnk/config.env"
+      ill hc-ill-lnk "$TMPDIR/hcd-ill-lnk" t
+      hcom_mk "$TMPDIR/hcd-ill-lnk2"
+      rm "$TMPDIR/hcd-ill-lnk2/config.toml"
+      ln -s "$TMPDIR/hcd-ill-ok/config.toml" "$TMPDIR/hcd-ill-lnk2/config.toml"
+      ill hc-ill-lnk2 "$TMPDIR/hcd-ill-lnk2" t
+      hcom_mk "$TMPDIR/hcd-ill-dir"
+      rm "$TMPDIR/hcd-ill-dir/config.env"
+      mkdir "$TMPDIR/hcd-ill-dir/config.env"
+      ill hc-ill-dir "$TMPDIR/hcd-ill-dir" t
+
+      # EX-8: the dispatcher, the jail's entry, run on its own with no PATH.
+      # dispatch <entry> <marker|none> [ARG ...]: the harness and hcom record
+      # into a fresh $dp_out.
+      entry_of() { sed -n '/^--$/,$p' "$TMPDIR/$1/bwrap-argv" | sed -n 2p; }
+      dp_n=0
+      dispatch() {
+        entry="$1" marker="$2"
+        shift 2
+        dp_n=$((dp_n + 1))
+        dp_out="$TMPDIR/dp-$dp_n"
+        mkdir "$dp_out"
+        if [ "$marker" = none ]; then
+          env -i PROBE_OUT="$dp_out" "$entry" "$@"
+        else
+          env -i PROBE_OUT="$dp_out" JAIL_HCOM_ENTRY="$marker" "$entry" "$@"
+        fi
+      }
+      for pair in claude:a:'b c' codex:--no-daemon:x pi:--model:m; do
+        IFS=: read -r tool arg1 arg2 <<<"$pair"
+        entry="$(entry_of "hc-$tool")"
+        test -x "$entry"
+        # The marker: hcom runs the tool here, ARGS after `--`, marker gone.
+        dispatch "$entry" 1 "$arg1" "$arg2"
+        printf '%s\n' "$tool" --run-here --go -- "$arg1" "$arg2" | cmp - "$dp_out/hcom-argv"
+        test -s "$dp_out/hcom-env"
+        refute grep -Fq -- JAIL_HCOM_ENTRY "$dp_out/hcom-env"
+        refute test -e "$dp_out/harness-argv"
+        # No marker, or not the value 1: the plain harness with ARGS.
+        for m in none 0 ""; do
+          dispatch "$entry" "$m" "$arg1" "$arg2"
+          printf '%s\n' "$arg1" "$arg2" | cmp - "$dp_out/harness-argv"
+          refute test -e "$dp_out/hcom-argv"
+        done
+      done
+      # An hcom=false jail's entry is the harness, whatever the environment.
+      hcom_launch hc-off2 ${hcomOff}/bin/jailed-claude-nohcom
+      dispatch "$(entry_of hc-off2)" 1 a "b c"
+      printf '%s\n' a "b c" | cmp - "$dp_out/harness-argv"
+      refute test -e "$dp_out/hcom-argv"
 
       touch "$out"
     ''

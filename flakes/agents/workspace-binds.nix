@@ -3,6 +3,9 @@
 # (DEC-081). Refuses a relative path, and a destination shared within or
 # across the two lists. The refusals fire when the options are forced, which
 # building the jail does.
+#
+# Returns { options; rwSources; }: the combinators, and the read-write
+# sources they mount, for the hcom enrolment's HCOM_DIR check (SL-001).
 {
   lib,
   unsafe-add-raw-args,
@@ -75,13 +78,21 @@ in
   || throw "Workspace dependencies for jailed-${name} must be absolute paths: ${lib.concatStringsSep ", " relative}";
   assert duplicates
   == {}
-  || throw "Workspace dependencies for jailed-${name} have duplicate destinations: ${duplicatesMessage}";
-    map (
-      bind:
-        unsafe-add-raw-args (escapeBindArgs [
-          bindFlags.${bind.mode}
-          bind.source
-          bind.destination
-        ])
-    )
-    specs
+  || throw "Workspace dependencies for jailed-${name} have duplicate destinations: ${duplicatesMessage}"; {
+    # The binds, in the order given: the caller concatenates options.
+    options =
+      map (
+        bind:
+          unsafe-add-raw-args (escapeBindArgs [
+            bindFlags.${bind.mode}
+            bind.source
+            bind.destination
+          ])
+      )
+      specs;
+    # The read-write sources alone, resolved as the binds above resolve
+    # them (env vars merged, trailing slashes stripped, deduped), for a
+    # consumer that must reason about where a path sits: a jail's hcom
+    # enrolment refuses an HCOM_DIR under one (SL-001 PHASE-06).
+    rwSources = map (bind: bind.source) (lib.filter (bind: bind.mode == "rw") specs);
+  }

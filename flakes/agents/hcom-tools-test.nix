@@ -17,6 +17,10 @@
     printf 'env:HCOM_DIR=%s\n' "''${HCOM_DIR-}" >>"''${FAKE_HCOM_LOG}"
     printf 'env:HCOM_TAG=%s\n' "''${HCOM_TAG-}" >>"''${FAKE_HCOM_LOG}"
     printf 'env:HCOM_TERMINAL=%s\n' "''${HCOM_TERMINAL-}" >>"''${FAKE_HCOM_LOG}"
+    # Only when set, so the cases that never set it expect nothing extra.
+    if [ -n "''${JAIL_HCOM_ENROL+x}" ]; then
+      printf 'env:JAIL_HCOM_ENROL=%s\n' "$JAIL_HCOM_ENROL" >>"''${FAKE_HCOM_LOG}"
+    fi
   '';
   hcom-run = pkgs.callPackage ./hcom-run.nix {
     hcom = fakeHcom;
