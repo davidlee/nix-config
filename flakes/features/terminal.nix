@@ -41,6 +41,8 @@ in [
           zmx-new # a session named for the project; zsh starts harnesses through it
           zmx-state # what a harness writes `state` through; a jail has its own
           hcom # agent mailbox; pinned source build, self-update off (agents/hcom.nix)
+          hcom-env # the mailbox this session uses; --ensure creates it
+          hcom-run # run a tool under hcom, in that mailbox
           zp # picker over zmx sessions
 
           # abduco # shell persist

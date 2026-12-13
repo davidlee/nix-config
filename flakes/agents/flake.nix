@@ -57,6 +57,18 @@
           else agents;
       in
         pkgs.lib.genAttrs names (n: byName.${n});
+
+      # Bound once so checks can build the same derivations packages exports.
+      packages = {
+        # packages.helium = pkgs.callPackage ./helium.nix {};
+        zerostack = pkgs.callPackage ./zerostack.nix {};
+        dirge = pkgs.callPackage ./dirge.nix {};
+        hcom = pkgs.callPackage ./hcom.nix {};
+        hcom-env = pkgs.callPackage ./hcom-env.nix {};
+        hcom-run = pkgs.callPackage ./hcom-run.nix {
+          inherit (packages) hcom hcom-env;
+        };
+      };
     in {
       lib = {inherit mkJailedAgents agentsOverlay;};
 
@@ -70,6 +82,17 @@
         zmx-state-relay = import ./zmx-state-relay-test.nix {
           inherit pkgs jail-nix;
         };
+        # hcom-env and hcom-run: the behaviour tests, against the packaged
+        # scripts (hcom-run built with a fake hcom).
+        inherit
+          (import ./hcom-tools-test.nix {
+            inherit pkgs;
+            inherit (zmux.packages.${system}) zmx-new;
+            inherit (packages) hcom-env;
+          })
+          hcom-env
+          hcom-run
+          ;
         # pi-zmx loads in every jail, and only conforms through the wrapper.
         jail-zmx-is-wrapper = let
           base = pkgs.buildEnv {
@@ -111,9 +134,6 @@
         };
       });
 
-      # packages.helium = pkgs.callPackage ./helium.nix {};
-      packages.zerostack = pkgs.callPackage ./zerostack.nix {};
-      packages.dirge = pkgs.callPackage ./dirge.nix {};
-      packages.hcom = pkgs.callPackage ./hcom.nix {};
+      inherit packages;
     });
 }

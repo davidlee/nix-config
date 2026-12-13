@@ -185,12 +185,16 @@ zx() {
 # zmx-new runs them directly where a session would not help; `command claude`
 # skips it. Functions, so scripts and delegates get the real binary.
 #
-claude() { zmx-new claude "$@" }
+# ZMX_NEW_RUNNER=hcom-run joins the session's project mailbox (zmux SL-001);
+# set per call, so nothing else in the shell sees it, and zmx-new applies it
+# only to an interactive launch.
+claude() { ZMX_NEW_RUNNER=hcom-run zmx-new claude "$@" }
 # --no-daemon: a shared daemon would run the hooks, with no session around them
-# (zmux IMP-006). Only for the TUI: a leading flag would hide a subcommand from zmx-new.
+# (zmux IMP-006). Only for the TUI: a leading flag would hide a subcommand from
+# zmx-new, and a subcommand gets no runner.
 codex() {
   case ${1-} in
-    '' | -*) zmx-new codex --no-daemon "$@" ;;
+    '' | -*) ZMX_NEW_RUNNER=hcom-run zmx-new codex --no-daemon "$@" ;;
     *) zmx-new codex "$@" ;;
   esac
 }

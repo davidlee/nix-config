@@ -4,5 +4,5 @@
 # jails run one hcom build. overlays/agents.nix composes it for legacyPackages.
 # A function of system for the reason overlays/agents.nix gives.
 {inputs}: system: _: _: {
-  inherit (inputs.agents.packages.${system}) hcom;
+  inherit (inputs.agents.packages.${system}) hcom hcom-env hcom-run;
 }
