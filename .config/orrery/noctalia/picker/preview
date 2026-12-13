@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# The picker's preview image (orrery IMP-147), a prototype.
+#
+#   preview window IDENTIFIER WIDTH HEIGHT OUT
+#   preview box ID OUT
+#
+# WINDOW captures one window (`grim -T` by its foreign-toplevel IDENTIFIER),
+# cropped to the WIDTH x HEIGHT it took, keeping the bottom right: Firefox's
+# captures come with a margin above and left. 0 keeps that side whole.
+#
+# BOX composes the windows a context's area or a container's rect shows, each
+# capture resized into its rect from the plan, over the wallpaper where the
+# box is on the output (noctalia's, filling the output; plain dark without one).
+# The rects come from `orrery --json preview-boxes` (the user's config), or the
+# file $PREVIEW_BOXES, for trying it with a fake source.
+#
+# OUT's extension names its format. Exits non-zero when there is nothing to show.
+set -euo pipefail
+
+capture() { # IDENTIFIER WIDTH HEIGHT OUT
+  grim -T "$1" -t ppm - | magick - -gravity southeast -crop "${2}x${3}+0+0" +repage "$4"
+}
+
+# The rows of box ID: the output's size and the box's rect on it, then each
+# window's capture and its rect in the box.
+box_rows() { # ID
+  if [[ -n ${PREVIEW_BOXES:-} ]]; then cat "$PREVIEW_BOXES"; else orrery --json preview-boxes; fi |
+    jq -r --arg id "$1" '.[] | select(.box == $id)
+      | [.output_width, .output_height, .box_x - .output_x, .box_y - .output_y,
+         .box_width, .box_height, .identifier, .client_width, .client_height,
+         .x - .box_x, .y - .box_y, .width, .height] | @tsv'
+}
+
+# Prints, one to a line, the magick arguments of a canvas the box's size: the
+# part of the wallpaper behind it when the wallpaper fills an OW x OH output.
+background() { # OW OH BX BY BW BH
+  local wallpaper
+  wallpaper=$(noctalia msg wallpaper-get 2>/dev/null) || true
+  if [[ -r $wallpaper ]]; then
+    printf '%s\n' "(" "$wallpaper" -resize "${1}x${2}^" -gravity center -extent "${1}x${2}" +gravity \
+      -crop "${5}x${6}+${3}+${4}" +repage ")"
+  else
+    printf '%s\n' -size "${5}x${6}" xc:'#111111'
+  fi
+}
+
+box() { # ID OUT
+  local out=$2 rows parts=() layers=() canvas=() n
+  rows=$(box_rows "$1")
+  [[ -n $rows ]] || return 1
+  trap 'rm -f -- "${parts[@]}"' RETURN
+  n=0
+  while IFS=$'\t' read -r _ _ _ _ _ _ identifier cw ch _; do
+    n=$((n + 1))
+    parts+=("$out.$n.ppm")
+    capture "$identifier" "$cw" "$ch" "$out.$n.ppm" &
+  done <<<"$rows"
+  wait || true # a window that fails to capture is left out
+  n=0
+  while IFS=$'\t' read -r ow oh bx by bw bh _ _ _ x y w h; do
+    n=$((n + 1))
+    ((n > 1)) || mapfile -t canvas < <(background "$ow" "$oh" "$bx" "$by" "$bw" "$bh")
+    [[ -s $out.$n.ppm ]] && layers+=("(" "$out.$n.ppm" -resize "${w}x${h}!" ")" -geometry "$(printf "%+d%+d" "$x" "$y")" -composite)
+  done <<<"$rows"
+  [[ ${#layers[@]} -gt 0 ]] || return 1
+  magick "${canvas[@]}" "${layers[@]}" "$out"
+}
+
+case "${1:-}:$#" in
+  window:5) capture "$2" "$3" "$4" "$5" ;;
+  box:3) box "$2" "$3" ;;
+  *) echo "usage: preview window IDENTIFIER WIDTH HEIGHT OUT | preview box ID OUT" >&2; exit 2 ;;
+esac

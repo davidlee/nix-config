@@ -127,13 +127,84 @@
 ;; above, with icons, contexts and fuzzy search. The tree comes indented, its
 ;; containers expand and collapse, and no `@id` is cut out of a line. DELETE,
 ;; when given, runs on Delete the way ACTION runs on Enter, and the panel stays
-;; open. ~S writes a string as JSON does, for the plain strings here; none may
-;; hold a ', which ends the shell quote.
-(defun panel-picker (kind prompt source action &optional delete)
+;; open. PREVIEW opens the wide panel, with the selected item's image beside
+;; the list (orrery IMP-147). ~S writes a string as JSON does, for the plain
+;; strings here; none may hold a ', which ends the shell quote.
+(defun panel-picker (kind prompt source action &key delete preview)
   "The shell line that opens orrery's noctalia picker over SOURCE, for ACTION,
-and DELETE when given."
-  (format nil "noctalia msg panel-open orrery/picker:pick '{\"kind\":~S,\"prompt\":~S,\"source\":[~{~S~^,~}],\"action\":[~{~S~^,~}]~@[,\"delete\":[~{~S~^,~}]~]}'"
-          kind prompt source action delete))
+and DELETE when given; with PREVIEW, in the wide panel with a preview."
+  (format nil "noctalia msg panel-open orrery/picker:~:[pick~;pick-preview~] '{\"kind\":~S,\"prompt\":~S,\"source\":[~{~S~^,~}],\"action\":[~{~S~^,~}]~@[,\"delete\":[~{~S~^,~}]~]~:[~;,\"preview\":true~]}'"
+          preview kind prompt source action delete preview))
+
+;; WINDOWS with each window's foreign-toplevel identifier, the name `grim -T`
+;; captures it by, and the size it took, for the picker's preview (orrery
+;; IMP-147). The size crops a capture to the window: Firefox's come with a
+;; margin above and left. Reaches WINDOW-ITEM: a promotion candidate, the
+;; fields on WINDOWS itself.
+(defquery windows-with-identifier ()
+  "Every window as WINDOWS serves it, plus its foreign-toplevel identifier and
+the size it took."
+  (:fields (id :id) (app-id :string) (title :string) (focused :boolean)
+           (contexts :ids) (attributes :attributes) (identifier :string)
+           (width :integer) (height :integer))
+  (:line title app-id id)
+  (loop for window in (wm-windows *wm*)
+        when (attachable-p *wm* window)
+          collect (multiple-value-bind (width height) (window-size window)
+                    (append (orrery.commands::window-item window)
+                            (list :identifier (window-identifier window)
+                                  :width width :height height)))))
+
+;; The boxes a preview of several windows composes (orrery IMP-147): every
+;; context's area and every container's rect, from a fresh plan of its cell
+;; (FRESH-PLAN: evaluated now, not stored), so contexts off screen have boxes
+;; too; only the cell on screen keeps a stored plan. One item per box and
+;; window shown in it, in the plan's order (tiles, then floats bottom to top),
+;; with the window's rect in the plan, its identifier and size for the capture,
+;; and the output's rect, which the wallpaper covers. Reaches LAID-OUT-OUTPUT
+;; and OUTPUT-RECT. A promotion candidate: boxes on TREE and CONTEXTS
+;; (IMP-146, IMP-073).
+(defun rect-fields (rect x y width height)
+  "RECT as a plist, its slots rounded, under the keys X, Y, WIDTH and HEIGHT."
+  (list x (round (rect-x rect)) y (round (rect-y rect))
+        width (round (rect-width rect)) height (round (rect-height rect))))
+
+(defun box-items (box rect windows plan output)
+  "An item for each window of WINDOWS, or of PLAN when WINDOWS is :all, that
+PLAN shows, in the box named BOX at RECT on the output at the rect OUTPUT."
+  (loop for (window . placed) in (plan-windows plan)
+        when (and (placement-visible-p placed)
+                  (or (eq windows :all) (member window windows)))
+          collect (multiple-value-bind (client-width client-height) (window-size window)
+                    (append (list :box box :identifier (window-identifier window)
+                                  :client-width client-width :client-height client-height)
+                            (rect-fields rect :box-x :box-y :box-width :box-height)
+                            (rect-fields (placement-rect placed) :x :y :width :height)
+                            (rect-fields output :output-x :output-y
+                                                :output-width :output-height)))))
+
+(defquery preview-boxes ()
+  "For every context's area and every container's rect, each window shown in
+it: the box, the window's rect, its foreign-toplevel identifier and size, and
+the output's rect."
+  (:fields (box :id) (box-x :integer) (box-y :integer) (box-width :integer)
+           (box-height :integer) (identifier :string) (x :integer) (y :integer)
+           (width :integer) (height :integer) (client-width :integer)
+           (client-height :integer) (output-x :integer) (output-y :integer)
+           (output-width :integer) (output-height :integer))
+  (:line box identifier)
+  (let ((output (orrery.wm::laid-out-output *wm*)))
+    (when output
+      (loop with screen = (orrery.wm::output-rect output)
+            for context in (context-sequence *wm*)
+            for plan = (fresh-plan *wm* (context-cell context))
+            when (plan-area plan)
+              append (box-items (context-id context) (plan-area plan) :all plan screen)
+              and append (loop for entry in (plan-containers plan)
+                               for container = (container-entry-container entry)
+                               append (box-items (container-id container)
+                                                 (container-entry-rect entry)
+                                                 (item-windows container) plan screen))))))
 
 ;; CONTEXTS with each context's recency, so the picker can sort by use as well
 ;; as by sequence (Tab toggles). Two reaches into internals, WM-CONTEXTS (most
@@ -160,18 +231,98 @@ context, 2 for the one used before it, and so on."
 
 (define-shell-commands
   (pick-window-panel
-   (panel-picker "window" "Attach a window" '("orrery" "--json" "windows") *attach-and-focus*)
+   (panel-picker "window" "Attach a window" '("orrery" "--json" "windows-with-identifier")
+                 *attach-and-focus* :preview t)
    "Pick a window in orrery's noctalia panel, attach it to the current context and
 focus it; one the context already holds is just focused.")
   (pick-context-panel
    (panel-picker "context" "Switch context" '("orrery" "--json" "contexts-with-recency")
-                 '("orrery" "switch-context"))
+                 '("orrery" "switch-context") :preview t)
    "Pick a context in orrery's noctalia panel and switch to it.")
   (pick-tree-panel
    (panel-picker "tree" "Focus a window" '("orrery" "--json" "tree") '("orrery" "focus-window")
-                 '("orrery" "detach-window"))
+                 :delete '("orrery" "detach-window") :preview t)
    "Show the current context's tree in orrery's noctalia panel; pick a window to focus
 it, or press Delete to detach it from the context."))
+
+;; Key help for modes (orrery IDE-029), a prototype. While a mode in
+;; *KEY-HELP-MODES* is up, the picker plugin's `keys` panel lists its binds:
+;; the keys, the command, and the command's first doc line. The panel never
+;; takes the keyboard. orrery has no hook on a mode change, so ENTER-MODE and
+;; LEAVE-MODE are wrapped (sb-int:encapsulate): a missing extension point.
+;; JSON-OBJECT reaches into orrery.model for orrery's JSON writer, as the
+;; picker requests could. Each change spawns a `noctalia msg`; two in quick
+;; succession may arrive out of order (IMP-008's feed would not).
+(defparameter *key-help-modes* '(resize-mode shape-mode selection-mode shell-mode)
+  "The modes whose binds show in orrery's noctalia key-help panel.")
+
+;; DEFKEYMAP takes no docstring, so the modes' docs are set here; the panel
+;; shows them under its header.
+(setf (documentation 'resize-mode 'variable) "Grow or shrink the selection by its edges."
+      (documentation 'shape-mode 'variable) "Reshape the selection's container: rotate, mirror, equalise, unwrap."
+      (documentation 'selection-mode 'variable) "Extend the selection over its siblings, then group them under a rule."
+      (documentation 'shell-mode 'variable) "One shell toggle, then back to root.")
+
+(defvar *key-help-shown* nil
+  "The mode the key-help panel shows, or NIL when it is closed.")
+
+(defvar *mode-changing* nil
+  "True inside a wrapped mode change, so the change it nests is not shown alone.")
+
+(defun key-help-summary (target)
+  "The first sentence of TARGET's documentation, on one line, or NIL."
+  (let ((doc (and (symbolp target) (documentation target 'function))))
+    (when doc
+      (let ((line (substitute #\Space #\Newline doc)))
+        (subseq line 0 (let ((end (search ". " line))) (and end (1+ end))))))))
+
+(defun key-help-binds (keymap)
+  "KEYMAP's binds as JSON objects, one per target in the order first bound,
+each with every key bound to it."
+  (let ((keys (keymap-keys keymap)))
+    (flet ((target (key) (keymap-lookup keymap key)))
+      (loop for target in (remove-duplicates (mapcar #'target keys) :from-end t)
+            collect (orrery.model::json-object
+                     "keys" (map 'vector #'key-string
+                                 (remove target keys :key #'target :test-not #'eq))
+                     "command" (and (symbolp target) (string-downcase target))
+                     "summary" (key-help-summary target))))))
+
+(defun key-help-json (mode)
+  "MODE, a keymap symbol, as the key-help panel's JSON."
+  (let ((keymap (symbol-value mode)))
+    (com.inuoe.jzon:stringify
+     (orrery.model::json-object
+      "name" (string-downcase mode)
+      "doc" (documentation mode 'variable)
+      "exit" (string-downcase (keymap-exit keymap))
+      "binds" (coerce (key-help-binds keymap) 'vector)
+      "cancel" (map 'vector #'key-string (and (keymap-cancel-p keymap) *cancel-keys*))))))
+
+(defun show-key-help (seat)
+  "Open, update or close the key-help panel for SEAT's mode, when it changed."
+  (let ((mode (find (seat-keymap seat) *key-help-modes*)))
+    (unless (eq mode *key-help-shown*)
+      (setf *key-help-shown* mode)
+      (handler-case
+          (uiop:launch-program
+           (if mode
+               (list "noctalia" "msg" "panel-open" "orrery/picker:keys" (key-help-json mode))
+               (list "noctalia" "msg" "panel-close" "orrery/picker:keys"))
+           :output nil :error-output nil)
+        (error (condition) (warn "orrery key help: ~A" condition))))))
+
+(defun show-key-help-after (function seat &rest arguments)
+  "Call FUNCTION, a mode change, on SEAT and ARGUMENTS, then show SEAT's mode."
+  (if *mode-changing*
+      (apply function seat arguments)
+      (multiple-value-prog1 (let ((*mode-changing* t))
+                              (apply function seat arguments))
+        (show-key-help seat))))
+
+(dolist (name '(enter-mode leave-mode))
+  (sb-int:unencapsulate name 'key-help)
+  (sb-int:encapsulate name 'key-help 'show-key-help-after))
 
 
 ;; stuff the shell provides
@@ -216,6 +367,8 @@ it, or press Delete to detach it from the context."))
 (bind "Super+Ctrl+b" 'toggle-context-title-bars)
 (bind "Super+l" 'toggle-control-center)
 (bind "Ctrl+Alt+Shift+l" 'show-clock)
+(bind "Super+Alt+v" 'pin)
+(bind "Super+Ctrl+v" 'unpin)
 
 (bind "Super+Shift+j" 'pick-window-panel) ; was pick-window, noctalia dmenu
 (bind "Super+Shift+t" 'pick-tree-panel) ; was pick-tree, noctalia dmenu

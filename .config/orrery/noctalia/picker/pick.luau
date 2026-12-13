@@ -8,6 +8,8 @@
 -- item's designator ("@id") appended: the list | pick | act pipeline, with the
 -- pick in a panel. Nothing goes back to the caller. An optional DELETE (argv)
 -- runs the same way on Delete, and the panel stays open over SOURCE fetched again.
+-- With "preview":true, opened as orrery/picker:pick-preview (the wide panel), a
+-- kind that can shows the selected item's image beside the list (IMP-147).
 
 local ICON_PX = 28
 local INDENT_PX = 18
@@ -20,6 +22,11 @@ local ONE_LINE_PX = 30
 local ROW_GAP_PX = 2
 local LIST_SLACK_PX = 16 -- the scroll's own inset, found by trying
 local LIST_MAX_PX = 1240 -- what fits in the manifest's max_height, less the header
+-- A kind with a preview shows the selected item's image beside the list, in
+-- the wide panel (pick-preview). The list keeps the narrow panel's width.
+local LIST_PX = 736
+local PREVIEW_MIN_PX = 600
+local SETTLE_S = "0.12" -- the selection must rest this long before a capture
 
 local request, problem
 local items, shown, query, selected = {}, {}, "", 1
@@ -29,6 +36,11 @@ local collapsed = {}
 local icons = {}
 local opens = 0
 local listPx -- the list's height, fixed when the source arrives
+local previewOf, previewPath -- the preview target last asked for, and its image file
+local captures = 0 -- counts capture requests; a later one supersedes the rest
+-- noctalia caches an image by its path, so no name may come back, even after a
+-- reload resets CAPTURES: names carry the time the script loaded.
+local LOADED = tostring(os.time())
 
 local function str(value)
   if type(value) == "string" and value ~= "" then
@@ -45,6 +57,20 @@ local function iconFor(appId)
     icons[appId] = noctalia.appIconPath(appId, ICON_PX) or false
   end
   return icons[appId] or nil
+end
+
+-- The preview target of window W, the arguments of ./preview: its
+-- foreign-toplevel identifier and the size it took (0 when not known, which
+-- keeps the capture whole); nil without an identifier.
+local function windowTarget(w)
+  local identifier = str(w.identifier)
+  return identifier and table.concat({ "window", identifier, tostring(w.width or 0), tostring(w.height or 0) }, " ")
+end
+
+-- The preview target of the box (a context's area or a container's rect) ID
+-- names, composed by ./preview from its windows.
+local function boxTarget(id)
+  return "box " .. id
 end
 
 -- A window no context holds.
@@ -183,6 +209,7 @@ local kinds = {
     text = function(w)
       return table.concat({ str(w.title) or "", str(w.app_id) or "", table.concat(contextNamesOf(w.contexts), " ") }, " ")
     end,
+    preview = windowTarget,
     row = function(w)
       local where = contextNamesOf(w.contexts)
       return {
@@ -212,6 +239,9 @@ local kinds = {
         badge = tostring(c.position) .. (c.current and "  ●" or ""),
       }
     end,
+    preview = function(c)
+      return boxTarget(c.id)
+    end,
     views = {
       { name = "sequence", label = "In sequence", field = "position" },
       { name = "recent", label = "Most recent", field = "recency", start = 2 },
@@ -221,7 +251,7 @@ local kinds = {
   -- containers of every match. Enter on a window picks it.
   tree = {
     lookup = {
-      argv = { "orrery", "--json", "windows" },
+      argv = { "orrery", "--json", "windows-with-identifier" },
       take = function(windows)
         for _, w in ipairs(windows) do
           windowsById[w.id] = w
@@ -242,6 +272,13 @@ local kinds = {
       return out
     end,
     rows = treeRows,
+    -- A window row's capture, from the lookup; a container's windows, composed.
+    preview = function(item)
+      if item.kind == "container" then
+        return boxTarget(item.id)
+      end
+      return windowTarget(windowsById[item.id] or {})
+    end,
     first = function(rows)
       for index, item in ipairs(rows) do
         if item.kind == "window" and (query ~= "" or treeFocused(item)) then
@@ -495,7 +532,83 @@ local function rowView(item, index)
   }, cells)
 end
 
-local function render()
+local function removeFile(path)
+  if path then
+    noctalia.runAsync({ "rm", "-f", path })
+  end
+end
+
+-- Shows PATH as the preview, removing the image it replaces.
+local function setPreview(path)
+  if path ~= previewPath then
+    removeFile(previewPath)
+    previewPath = path
+  end
+end
+
+local render
+
+-- Makes the image TARGET names (see windowTarget) once the selection has
+-- rested on it, unless the selection or the panel moves on first; with none,
+-- clears the preview. Each image gets a new file name.
+local function requestPreview(target)
+  captures += 1
+  local ticket, open = captures, opens
+  local current = function()
+    return ticket == captures and open == opens
+  end
+  if not target then
+    setPreview(nil)
+    return
+  end
+  noctalia.runAsync({ "sleep", SETTLE_S }, function()
+    if not current() then
+      return
+    end
+    local path = noctalia.pluginDataDir() .. "/preview-" .. LOADED .. "-" .. ticket .. ".jpg"
+    local argv = string.split(target, " ")
+    table.insert(argv, 1, noctalia.pluginDir() .. "/preview")
+    table.insert(argv, path)
+    noctalia.runAsync(argv, function(result)
+      if not current() then
+        removeFile(path)
+        return
+      end
+      setPreview(result.exitCode == 0 and path or nil)
+      render()
+    end)
+  end)
+end
+
+-- Whether to show the selected item's preview: the request asks for one (and
+-- opens the wide panel), and the kind can make one.
+local function previewing()
+  return request ~= nil and request.preview == true and kind().preview ~= nil
+end
+
+-- The list, beside the selected item's preview when previewing.
+local function body(list)
+  if not previewing() then
+    return list
+  end
+  -- Follows the target, not the row: a lookup arriving after the source
+  -- gives the same row one.
+  local item = shown[selected]
+  local target = item and kind().preview(item)
+  if target ~= previewOf then
+    previewOf = target
+    requestPreview(target)
+  end
+  return ui.row({ gap = 12, flexGrow = 1, align = "stretch" }, {
+    ui.column({ width = LIST_PX, align = "stretch" }, { list }),
+    ui.column({ flexGrow = 1, align = "center", justify = "center", radius = 8, fill = "surface_container" }, {
+      previewPath and ui.image({ path = previewPath, width = 800, height = math.max(listPx or 0, PREVIEW_MIN_PX), fit = "contain" })
+        or ui.label({ text = target and "…" or "", color = "on_surface_variant" }),
+    }),
+  })
+end
+
+render = function()
   shown = visibleItems()
   local limit = math.min(#shown, MAX_ROWS)
   selected = math.clamp(selected, math.min(1, limit), limit)
@@ -533,9 +646,9 @@ local function render()
       end,
     }),
     -- A column holds the list's height: noctalia sizes a scroll by its rows alone.
-    ui.column({ height = listPx, flexGrow = 1, align = "stretch" }, {
+    body(ui.column({ height = previewing() and math.max(listPx or 0, PREVIEW_MIN_PX) or listPx, flexGrow = 1, align = "stretch" }, {
       ui.scroll({ key = "rows", flexGrow = 1, gap = ROW_GAP_PX, align = "stretch", revealKey = rowKey(selected) }, rows),
-    }),
+    })),
   }))
 end
 
@@ -623,6 +736,8 @@ function onOpen(context)
   loadViewNames()
   items, shown, query, selected, problem = {}, {}, "", 1, nil
   windowsById, collapsed, listPx = {}, {}, nil
+  previewOf = nil
+  setPreview(nil)
   local decoded, err = noctalia.json.decode(context or "")
   request = decoded
   if type(request) ~= "table" or not kinds[request.kind]

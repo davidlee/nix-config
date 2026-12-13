@@ -238,3 +238,44 @@ a nested container's children gapped with them."
         (progn (setf *saved-inner-gap* gap)
                (set-style :inner-gap 0 :nested-gap 0))
         (set-style :inner-gap *saved-inner-gap* :nested-gap nil))))
+
+;;;; Pin and unpin (orrery SL-029, DEC-266 and DEC-268), a prototype: commands
+;;;; prove themselves here before they move into src/ (DEC-223, PRD-003). The
+;;;; pinned context floats its windows over every context; to pin a window is
+;;;; to move it there, to unpin it is to move it back. Both are unbound. Both go
+;;;; through call-in-wm so they are safe from SLY as well as from a key.
+;;;; What they reach that the facade does not export, each a gap to promote or
+;;;; to export: MOVE-TO-CONTEXT, TOGGLE-FLOATING-IN-CONTEXT, CELL-CONTEXT,
+;;;; CURRENT-SEAT and WINDOW-ID (orrery.wm's, inherited here), and FOCUSED-WINDOW and
+;;;; FLOAT-FOCUSED-P (orrery.commands' own, reached with ::).
+
+(defcommand pin ()
+  "Move the focused window to the pinned context, floating it first if it is a
+tile. A tile whose box cannot be made is left alone. Answers what
+MOVE-TO-CONTEXT did."
+  (call-in-wm
+   (lambda ()
+     (let* ((window (orrery.commands::focused-window))
+            (seat (current-seat))
+            (source (and window (cell-context *wm* (showing-cell window)))))
+       (when (and source
+                  (or (orrery.commands::float-focused-p)
+                      (toggle-floating-in-context *wm* seat (list window) source)))
+         (move-to-context *wm* seat window (pinned-context) source))))))
+
+(defcommand unpin ()
+  "Move the focused pin to the current context, and say what MOVE-TO-CONTEXT
+did: moved it, or only unpinned it because the current context already held
+it. Answers that outcome."
+  (call-in-wm
+   (lambda ()
+     (let* ((window (orrery.commands::focused-window))
+            (outcome (and window
+                          (move-to-context *wm* (current-seat) window
+                                           (current-context) (pinned-context)))))
+       (case outcome
+         (:moved (warn "unpin: moved window ~A into the current context."
+                       (window-id window)))
+         (:detached (warn "unpin: the current context already held window ~A; only unpinned it."
+                          (window-id window))))
+       outcome))))
