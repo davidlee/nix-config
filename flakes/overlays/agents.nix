@@ -8,4 +8,8 @@
 # stdenv bootstrap. The agent packages come from agents' own pkgs and are
 # independent of final/prev. Being a function of system, it is not a valid
 # `overlays.*` flake output, so hosts.nix applies it directly.
-{inputs}: system: inputs.agents.lib.${system}.agentsOverlay {}
+#
+# Host-only packages from agents come from overlays/agents-host.nix.
+{inputs}: system: final: prev:
+(inputs.agents.lib.${system}.agentsOverlay {} final prev)
+// (import ./agents-host.nix {inherit inputs;} system final prev)

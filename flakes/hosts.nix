@@ -34,6 +34,7 @@
   tree = import ./features {inherit lib;};
   # system -> overlay. See ./overlays/agents.nix.
   agentsOverlay = import ./overlays/agents.nix {inherit inputs;};
+  agentsHostOverlay = import ./overlays/agents-host.nix {inherit inputs;};
   linuxSystems = lib.filter (lib.hasSuffix "-linux") config.systems;
 
   validate = import ./host-meta.nix lib;
@@ -104,6 +105,7 @@
       inputs.claude-desktop.overlays.default
       inputs.llm-agents.overlays.shared-nixpkgs
       inputs.zmux.overlays.default
+      (agentsHostOverlay system) # after llm-agents: replaces its hcom
     ];
     imports = [(stableModule system)];
   };
