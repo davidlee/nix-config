@@ -16,7 +16,7 @@
 set -euo pipefail
 
 usage_error() { # usage_error <why>
-  printf 'hcom-env: %s; usage: hcom-env [--ensure] [--enrol] [-- CMD...]\n' "$1" >&2
+  printf 'hcom-env: %s; usage: hcom-env [--ensure] [-- CMD...]\n' "$1" >&2
   exit 2
 }
 
@@ -28,17 +28,12 @@ die() { # die <line>
 # --- arguments -------------------------------------------------------------
 
 ensure=0
-enrol=0
 have_cmd=0
 cmd=()
 while [ $# -gt 0 ]; do
   case $1 in
     --ensure)
       ensure=1
-      shift
-      ;;
-    --enrol)
-      enrol=1
       shift
       ;;
     --)
@@ -54,9 +49,6 @@ while [ $# -gt 0 ]; do
 done
 if [ "$have_cmd" = 1 ] && [ ${#cmd[@]} -eq 0 ]; then
   usage_error 'no CMD after --'
-fi
-if [ "$enrol" = 1 ] && [ "$have_cmd" = 0 ]; then
-  usage_error '--enrol needs a CMD after --'
 fi
 
 # --- derivation ------------------------------------------------------------
@@ -183,7 +175,6 @@ ensure_mailbox() {
     die "hcom-env: could not lock $PROJECT_DIR/ensure.lock in 10 s; no mailbox"
   fi
   (umask 077 && mkdir -p "$HCOM_DIR")
-  [ -e "$HCOM_DIR/config.env" ] || : >"$HCOM_DIR/config.env"
   write_preset
   exec 9>&-
 }
@@ -227,10 +218,4 @@ if [ "$have_cmd" = 0 ]; then
 fi
 
 export HCOM_DIR HCOM_TAG
-# An ambient enrolment must not reach a CMD that did not ask for it.
-if [ "$enrol" = 1 ]; then
-  export JAIL_HCOM_ENROL=1
-else
-  unset JAIL_HCOM_ENROL
-fi
 exec "${cmd[@]}"

@@ -31,10 +31,6 @@
   zmx,
   zmx-new,
   zmxHarness,
-  # hcom (SL-001): the package a jail made with `hcom = true` runs its agent
-  # through. The flake passes `packages.hcom`; a test passes a fake. null: no
-  # jail may ask for hcom.
-  hcomPackage ? null,
   gitIdentity ? {
     authorName = "Jailed agent";
     authorEmail = "jailed-agent@localhost";
@@ -467,119 +463,6 @@
     (try-readwrite "/run/postgresql")
   ];
 
-  # A Nix-provided path as one shell word. jail.nix builds launchers with
-  # ShellCheck on, and its SC2016 check rejects a dollar followed by a name
-  # inside the single quotes escapeShellArg emits, even though that is
-  # precisely what keeps the dollars literal. Split each dollar into its own
-  # quoted segment, as workspace-binds.nix does for bind args: same argv.
-  shellWord = path: builtins.replaceStrings ["$"] ["'\"$\"'"] (lib.escapeShellArg path);
-
-  # hcom enrolment (SL-001; design § Jails). A jail made with `hcom = true`
-  # runs its agent through hcom's `--run-here` when the launch asks for it,
-  # so a mailbox agent on the host can message it. The ask is
-  # JAIL_HCOM_ENROL=1 in the launcher's environment; the answer is the six
-  # runtime words below, and the marker they set is what the jail's entry
-  # dispatcher (the jail's exe) reads.
-  #
-  # hcom's state is HCOM_DIR, which must be mounted read-write — and must not
-  # sit under a mount the jail already has writable: hcom would then read and
-  # write a mailbox through a path the jail's agent can also rewrite. So the
-  # ask is refused, once on stderr, whenever HCOM_DIR is such a source or
-  # under one: the launch dir, a read-write workspace dep, the persisted
-  # home, postgres's socket dir (those four known here), or any read-write
-  # bind another fragment put in RUNTIME_ARGS. Hence one `add-runtime`, after
-  # every fragment that adds a read-write bind.
-  #
-  # Not enrolled, the jail keeps a pid namespace of its own: share-ns "pid"
-  # drops jail.nix's static --unshare-pid so an enrolled jail can share the
-  # host's, and this fragment adds it back as a runtime arg.
-  #
-  # Store paths and bash builtins only, and nothing named unless it may be
-  # set: the launcher may run from an empty environment.
-  hcomEnrolmentOptions = {
-    name,
-    staticRwSources,
-  }: c: [
-    (c.add-runtime ''
-      # hcom_is_under PATH SOURCE: PATH is SOURCE or under it, by path
-      # boundary (/a/b is not under /a/bc). A SOURCE of / holds everything.
-      hcom_is_under() {
-        case "$2" in
-          /) return 0 ;;
-        esac
-        case "$1" in
-          "$2" | "$2"/*) return 0 ;;
-        esac
-        return 1
-      }
-
-      # Read once, then gone: the ask must not reach the jail, and an ambient
-      # HCOM_DIR or HCOM_TAG is never forwarded.
-      hcom_asked="''${JAIL_HCOM_ENROL:-}"
-      unset JAIL_HCOM_ENROL
-      hcom_reason=""
-      hcom_dir=""
-      hcom_tag=""
-      if [ "$hcom_asked" = 1 ]; then
-        hcom_src="''${HCOM_DIR:-}"
-        hcom_tag="''${HCOM_TAG:-}"
-        if [ -z "$hcom_src" ] || [ -z "$hcom_tag" ]; then
-          hcom_reason="HCOM_DIR and HCOM_TAG must both be set"
-        elif [ ! -d "$hcom_src" ]; then
-          hcom_reason="HCOM_DIR $hcom_src is not a directory"
-        elif ! hcom_dir="$(${pkgs.coreutils}/bin/realpath -e -- "$hcom_src" 2>/dev/null)"; then
-          hcom_reason="HCOM_DIR $hcom_src cannot be resolved"
-        else
-          hcom_rw=(${lib.concatStringsSep " " staticRwSources})
-          # The runtime binds of every fragment before this one: a flag's
-          # next word is the source it mounts.
-          hcom_prev=""
-          for hcom_arg in "''${RUNTIME_ARGS[@]}"; do
-            case "$hcom_prev" in
-              --bind | --bind-try | --dev-bind | --dev-bind-try) hcom_rw+=("$hcom_arg") ;;
-            esac
-            hcom_prev="$hcom_arg"
-          done
-          for hcom_mount in "''${hcom_rw[@]}"; do
-            [ -n "$hcom_mount" ] || continue
-            # A source that cannot be resolved counts as holding HCOM_DIR.
-            if ! hcom_real="$(${pkgs.coreutils}/bin/realpath -m -- "$hcom_mount" 2>/dev/null)" ||
-              hcom_is_under "$hcom_dir" "$hcom_real"; then
-              hcom_reason="HCOM_DIR $hcom_dir is under read-write mount $hcom_mount"
-              break
-            fi
-          done
-          if [ -z "$hcom_reason" ]; then
-            # hcom reads both, and a jail that can swap them can point hcom
-            # at another mailbox.
-            for hcom_file in config.toml config.env; do
-              if [ -L "$hcom_dir/$hcom_file" ] || [ ! -f "$hcom_dir/$hcom_file" ]; then
-                hcom_reason="HCOM_DIR $hcom_dir/$hcom_file must be a regular file, not a symlink"
-                break
-              fi
-            done
-          fi
-        fi
-      fi
-
-      if [ "$hcom_asked" = 1 ] && [ -z "$hcom_reason" ]; then
-        RUNTIME_ARGS+=(
-          --bind "$hcom_dir" "$hcom_dir"
-          --ro-bind "$hcom_dir/config.toml" "$hcom_dir/config.toml"
-          --ro-bind "$hcom_dir/config.env" "$hcom_dir/config.env"
-          --setenv HCOM_DIR "$hcom_dir"
-          --setenv HCOM_TAG "$hcom_tag"
-          --setenv JAIL_HCOM_ENTRY 1
-        )
-      else
-        if [ -n "$hcom_reason" ]; then
-          printf '%s\n' "jailed-${name}: $hcom_reason; starting without hcom" >&2
-        fi
-        RUNTIME_ARGS+=(--unshare-pid)
-      fi
-    '')
-  ];
-
   # A bwrap raw arg that sets each `name = value` of `setenvs` inside the
   # jail, where a value is a shell expression evaluated at run time.
   #
@@ -702,11 +585,6 @@
     # Swap git for guardedGit (refuses stash, checkout --, reset --hard, ...).
     guardGit ? true,
     exposePostgres ? false,
-    # Run this agent through hcom when the launch asks (`JAIL_HCOM_ENROL=1`):
-    # the HCOM_DIR mount, and an entry dispatcher instead of the agent, so a
-    # mailbox agent on the host can drive the jail (SL-001; hcomEnrolmentOptions).
-    # Needs the library's hcomPackage and a claude, codex or pi agent.
-    hcom ? false,
     # The host's doctrine install root, read-only (hostDoctrineOptions).
     hostDoctrine ? true,
     # A Nix-built doctrine at /run/doctrine-nix-bin, off PATH (nixDoctrineOption).
@@ -799,86 +677,46 @@
       fromEnv = hostIntegrations && workspaceDepsFromEnv;
     };
 
-    # The read-write mounts the hcom check can name here, as shell words the
-    # launcher expands at launch; RUNTIME_ARGS supplies the rest there.
-    hcomStaticRwSources =
-      lib.optionals (mountLaunchDir && !readOnlyLaunchDir) [''"$PWD"'']
-      ++ map shellWord workspaceBinds.rwSources
-      ++ lib.optional (!ephemeralHome) ''"$HOME/.local/share/jail.nix/home/${homeName}"''
-      ++ lib.optional exposePostgres ''"/run/postgresql"'';
-
-    # hcom's tool, named from the agent's own binary, and the dispatcher that
-    # takes the agent's place as the jail's exe: jail.nix's entry is static,
-    # so the marker the enrolment fragment sets can only be read here, by
-    # store path, from an environment with no PATH. A marker can only arrive
-    # through the fragment's --setenv: bwrap clears the child's environment.
-    hcomTool = baseNameOf (lib.getExe agent);
-    hcomEntry = pkgs.writeShellScriptBin "jailed-${name}-entry" ''
-      if [ "''${JAIL_HCOM_ENTRY:-}" = 1 ]; then
-        unset JAIL_HCOM_ENTRY
-        exec ${hcomPackage}/bin/hcom ${hcomTool} --run-here --go -- "$@"
-      fi
-      exec ${lib.getExe agent} "$@"
-    '';
-
-    inner =
-      jail "jailed-${name}" (
-        if hcom
-        then hcomEntry
-        else agent
-      ) (
-        posture {
-          inherit sandboxGitIdentity hostDoctrine nixDoctrine blockSshGitPush guardGit;
-          hostGitExcludes = hostIntegrations;
-        }
-        jail.combinators
-        # hcom (SL-001): no static pid namespace, so an enrolled jail can share
-        # the host's and reach hcom's; the fragment adds one back otherwise.
-        ++ lib.optionals hcom [(jail.combinators.share-ns "pid")]
-        ++ workspaceBinds.options
-        # After the deps: bwrap mounts in argv order, so the project wins
-        # /workspace/<project> over a dep that shares its basename (DEC-082).
-        ++ launchDirOptions mountLaunchDir readOnlyLaunchDir
-        ++ profileOptions profile (
-          if ephemeralHome
-          then null
-          else homeName
-        )
-        ++ lib.optionals (hostIntegrations && piInJail) (piBridgeOptions jail.combinators)
-        ++ lib.optionals quotient (quotientRelay.options {readOnly = readOnlyLaunchDir;})
-        ++ lib.optionals (quotientServer != null) (quotientInJail.options ({inherit name;} // quotientServer))
-        ++ lib.optionals hostIntegrations zmxStateRelay.options
-        ++ terminalOptions
-        ++ lib.optionals exposePostgres postgresOptions
-        ++ gatewayJail.options
-        ++ [
-          # Each entry is prepended to PATH, so the last listed resolves first.
-          (jail.combinators.add-pkg-deps (
-            # malebolge-bridge (malebolge:DEC-075) is a node script run with
-            # type stripping (node >= 23.6), wherever pi runs. First, so a
-            # caller's own node (a project's toolchain) wins.
-            lib.optional piInJail pkgs.nodejs_24
-            ++ extraPkgs
-            ++ [agent] # allow sub-agent invocation
-            ++ subagentAgents # bare binaries the subagent wrappers exec
-            ++ subagentPkgs # depth-guarded jailed-<name> entrypoints
-            # The dispatcher execs hcom by store path; on PATH as well, where
-            # the jailed agent's `hcom` subcommands look for it.
-            ++ lib.optional hcom hcomPackage
-          ))
-        ]
-        ++ extraOptions
-        # After every fragment that adds a read-write bind (extraOptions, the
-        # last of them), so the HCOM_DIR check can see them all (SL-001).
-        ++ lib.optionals hcom (hcomEnrolmentOptions {
-            inherit name;
-            staticRwSources = hcomStaticRwSources;
-          }
-          jail.combinators)
-        # Last, so the gateway forwarder is the outermost wrap: a caller's
-        # wrap-entry runs once the gateway is reachable (IMP-075).
-        ++ gatewayJail.entryOptions
-      );
+    inner = jail "jailed-${name}" agent (
+      posture {
+        inherit sandboxGitIdentity hostDoctrine nixDoctrine blockSshGitPush guardGit;
+        hostGitExcludes = hostIntegrations;
+      }
+      jail.combinators
+      ++ workspaceBinds
+      # After the deps: bwrap mounts in argv order, so the project wins
+      # /workspace/<project> over a dep that shares its basename (DEC-082).
+      ++ launchDirOptions mountLaunchDir readOnlyLaunchDir
+      ++ profileOptions profile (
+        if ephemeralHome
+        then null
+        else homeName
+      )
+      ++ lib.optionals (hostIntegrations && piInJail) (piBridgeOptions jail.combinators)
+      ++ lib.optionals quotient (quotientRelay.options {readOnly = readOnlyLaunchDir;})
+      ++ lib.optionals (quotientServer != null) (quotientInJail.options ({inherit name;} // quotientServer))
+      ++ lib.optionals hostIntegrations zmxStateRelay.options
+      ++ terminalOptions
+      ++ lib.optionals exposePostgres postgresOptions
+      ++ gatewayJail.options
+      ++ [
+        # Each entry is prepended to PATH, so the last listed resolves first.
+        (jail.combinators.add-pkg-deps (
+          # malebolge-bridge (malebolge:DEC-075) is a node script run with
+          # type stripping (node >= 23.6), wherever pi runs. First, so a
+          # caller's own node (a project's toolchain) wins.
+          lib.optional piInJail pkgs.nodejs_24
+          ++ extraPkgs
+          ++ [agent] # allow sub-agent invocation
+          ++ subagentAgents # bare binaries the subagent wrappers exec
+          ++ subagentPkgs # depth-guarded jailed-<name> entrypoints
+        ))
+      ]
+      ++ extraOptions
+      # Last, so the gateway forwarder is the outermost wrap: a caller's
+      # wrap-entry runs once the gateway is reachable (IMP-075).
+      ++ gatewayJail.entryOptions
+    );
   in
     assert builtins.hasAttr profile profiles || throw "Unknown jailed agent profile: ${profile}";
     assert !(lib.hasPrefix "jailed-" name) || throw "jailed-${name}: the maker adds the jailed- prefix; pass name = \"${lib.removePrefix "jailed-" name}\"";
@@ -890,8 +728,6 @@
     assert quotientServer == null || !quotient || throw "jailed-${name}: quotientServer and the quotient relay are exclusive";
     assert quotientServer == null || gateway != null || throw "jailed-${name}: quotientServer needs gateway: its delegates use the jail's key";
     assert quotientServer == null || profiles.${profile}.network || throw "jailed-${name}: quotientServer needs network: delegates reach the gateway over TCP";
-    assert !hcom || hcomPackage != null || throw "jailed-${name}: hcom = true needs the library's hcomPackage";
-    assert !hcom || lib.elem hcomTool ["claude" "codex" "pi"] || throw "jailed-${name}: hcom runs claude, codex or pi, not ${hcomTool}";
       if gateway != null
       then gatewayJail.wrap inner
       else inner;

@@ -147,36 +147,27 @@
           }
           // args);
 
-      # Scratch (zmux:SL-001 PHASE-06): DEV_ENVS_HCOM_SCRATCH=1, under --impure,
-      # builds the pi, claude and codex jails with the library's hcom option,
-      # for the jail gates. Unset (and always under pure evaluation) it adds no
-      # argument, so these jails are unchanged. PHASE-07 replaces it.
-      hcomScratch = lib.optionalAttrs (builtins.getEnv "DEV_ENVS_HCOM_SCRATCH" == "1") {hcom = true;};
-
       # Subagent graphs are Doctrine's (doctrine:flake.nix).
       jails = {
-        jailed-pi = jail jailLib.makeJailedPi ({
-            allowSelfAsSubagent = true;
-            maxSubagentDepth = 2;
-          }
-          // hcomScratch);
+        jailed-pi = jail jailLib.makeJailedPi {
+          allowSelfAsSubagent = true;
+          maxSubagentDepth = 2;
+        };
         jailed-pi-research = jail jailLib.makeJailedPi {
           name = "pi-research";
           profile = "research";
           allowSelfAsSubagent = true;
         };
-        jailed-claude = jail jailLib.makeJailedClaude ({
-            inherit quotientServer;
-            allowSelfAsSubagent = true;
-            subagents = ["pi"];
-            maxSubagentDepth = 2;
-          }
-          // hcomScratch);
-        jailed-codex = jail jailLib.makeJailedCodex ({
-            inherit quotientServer;
-            subagents = ["claude" "pi" "codex"];
-          }
-          // hcomScratch);
+        jailed-claude = jail jailLib.makeJailedClaude {
+          inherit quotientServer;
+          allowSelfAsSubagent = true;
+          subagents = ["pi"];
+          maxSubagentDepth = 2;
+        };
+        jailed-codex = jail jailLib.makeJailedCodex {
+          inherit quotientServer;
+          subagents = ["claude" "pi" "codex"];
+        };
         jailed-shell = jail jailLib.makeJailedAgent {
           inherit quotientServer;
           name = "shell";

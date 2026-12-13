@@ -19,10 +19,6 @@ fi
 tool=$1
 shift
 
-# Only hcom-env --enrol sets this, for a jail launcher; a harness started here
-# must not pass an ambient one on to a jail it starts (`jcx exec`).
-unset JAIL_HCOM_ENROL
-
 if [ -z "${ZMX_SESSION:-}" ]; then
   printf 'hcom-run: no zmx session; running %s without hcom\n' "$tool" >&2
   exec "$tool" "$@"

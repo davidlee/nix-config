@@ -123,7 +123,7 @@ run_env() { # run_env <dir> [ARG...]: hcom-env there, into $work/out and $work/e
 }
 
 setup() { # the per-case environment: nothing of the caller's leaks in
-  unset ZMX_SESSION ZMX_STUB_LABELS ZMX_STUB_GET_FAIL JAIL_HCOM_ENROL
+  unset ZMX_SESSION ZMX_STUB_LABELS ZMX_STUB_GET_FAIL
   unset HCOM_DIR HCOM_TAG HCOM_TERMINAL XDG_STATE_HOME
   export XDG_STATE_HOME="$work/state"
   export HCOM_ENV_CGROUP="$work/cgroup-ok"
@@ -371,7 +371,7 @@ case_11() {
   fi
 }
 
-# 12. --ensure creates the mailbox: 0700 dirs, empty config.env, the preset.
+# 12. --ensure creates the mailbox: 0700 dirs and the preset, nothing else.
 case_12() {
   export XDG_STATE_HOME="$work/state12"
   export ZMX_SESSION=nemesis-ide-013.2
@@ -384,16 +384,11 @@ case_12() {
   assert_eq "stderr" "$err" ''
   assert_eq "project dir mode" "$(stat -c %a "$project_dir")" 700
   assert_eq ".hcom mode" "$(stat -c %a "$hcom_dir")" 700
-  if [ ! -f "$hcom_dir/config.env" ]; then
-    die "no config.env"
-  fi
-  if [ -s "$hcom_dir/config.env" ]; then
-    die "config.env is not empty"
-  fi
+  assert_eq "mailbox contents" "$(ls -A "$hcom_dir")" config.toml
   assert_files_eq "config.toml" "$hcom_dir/config.toml" "$preset"
 }
 
-# 13. --ensure keeps an existing config.toml and config.env.
+# 13. --ensure keeps an existing config.toml.
 case_13() {
   export ZMX_SESSION=nemesis-ide-013.2
   export ZMX_STUB_LABELS='project=nemesis id=2'
@@ -407,7 +402,6 @@ case_13() {
   export XDG_STATE_HOME="$work/state13"
   mkdir -p "$hcom_dir"
   printf '[x]\na = 1\n' >"$hcom_dir/config.toml"
-  printf 'keep=1\n' >"$hcom_dir/config.env"
   run_env "$worktree_dir" --ensure
   assert_eq "newline: exit" "$rc" 0
   assert_output "$hcom_dir" nemesis-ide-013
@@ -415,7 +409,6 @@ case_13() {
   assert_files_eq "newline: config.toml" "$hcom_dir/config.toml" "$work/want13"
   assert_eq "newline: preset heading count" \
     "$(count_lines "$hcom_dir/config.toml" '[terminal.presets.zmux]')" 1
-  assert_eq "newline: config.env untouched" "$(cat "$hcom_dir/config.env")" 'keep=1'
 
   cp "$hcom_dir/config.toml" "$work/before13"
   run_env "$worktree_dir" --ensure
@@ -557,17 +550,6 @@ case_16() {
   assert_eq "env: stderr" "$err" ''
   assert_has_line "env: HCOM_DIR" "$out" "HCOM_DIR=$hcom_dir"
   assert_has_line "env: HCOM_TAG" "$out" "HCOM_TAG=nemesis-ide-013"
-  assert_no_line_prefix "env: no JAIL_HCOM_ENROL" "$out" 'JAIL_HCOM_ENROL='
-
-  export JAIL_HCOM_ENROL=1
-  run_env "$worktree_dir" --ensure -- env
-  assert_eq "ambient: exit" "$rc" 0
-  assert_no_line_prefix "ambient: no JAIL_HCOM_ENROL" "$out" 'JAIL_HCOM_ENROL='
-
-  run_env "$worktree_dir" --ensure --enrol -- env
-  assert_eq "--enrol: exit" "$rc" 0
-  assert_has_line "--enrol: JAIL_HCOM_ENROL=1" "$out" 'JAIL_HCOM_ENROL=1'
-
   run_env "$worktree_dir" -- printf '%s|' 'a b' c
   assert_eq "args: exit" "$rc" 0
   assert_eq "args: stdout" "$out" 'a b|c|'
@@ -590,12 +572,6 @@ case_17() {
   assert_eq "--: stdout" "$out" ''
   assert_eq "--: stderr lines" "$(line_count "$work/err")" 1
   assert_only_lines_with_prefix "--: stderr" "$err" 'hcom-env: '
-
-  run_env "$main_dir" --enrol
-  assert_eq "--enrol: exit" "$rc" 2
-  assert_eq "--enrol: stdout" "$out" ''
-  assert_eq "--enrol: stderr lines" "$(line_count "$work/err")" 1
-  assert_only_lines_with_prefix "--enrol: stderr" "$err" 'hcom-env: '
 }
 
 for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 14b 15 16 17; do
