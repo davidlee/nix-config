@@ -26,6 +26,8 @@
         just
         jq
         nushell # features/attention/nudge/nudge-test.nu
+        shellcheck # agents/*.sh (zmux:SL-001)
+        util-linux # flock, script for agents/*.test.sh (zmux:SL-001)
         alejandra
         statix
         deadnix
