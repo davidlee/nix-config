@@ -122,10 +122,12 @@
 
 ;; Pickers in a noctalia plugin panel (orrery IMP-139), a prototype. The plugin
 ;; is ./noctalia/picker, added to noctalia as a path source. It runs SOURCE,
-;; shows its items as KIND ("window" or "context") says, and runs ACTION with
-;; the chosen item's @id appended: the same list | pick | act as above, with
-;; icons, contexts and fuzzy search. ~S writes a string as JSON does, for the
-;; plain strings here; none may hold a ', which ends the shell quote.
+;; shows its items as KIND ("window", "context" or "tree") says, and runs
+;; ACTION with the chosen item's @id appended: the same list | pick | act as
+;; above, with icons, contexts and fuzzy search. The tree comes indented, its
+;; containers expand and collapse, and no `@id` is cut out of a line. ~S writes
+;; a string as JSON does, for the plain strings here; none may hold a ', which
+;; ends the shell quote.
 (defun panel-picker (kind prompt source action)
   "The shell line that opens orrery's noctalia picker over SOURCE, for ACTION."
   (format nil "noctalia msg panel-open orrery/picker:pick '{\"kind\":~S,\"prompt\":~S,\"source\":[~{~S~^,~}],\"action\":[~{~S~^,~}]}'"
@@ -154,7 +156,10 @@ context, 2 for the one used before it, and so on."
   (pick-context-panel
    (panel-picker "context" "Switch context" '("orrery" "--json" "contexts-with-recency")
                  '("orrery" "switch-context"))
-   "Pick a context in orrery's noctalia panel and switch to it."))
+   "Pick a context in orrery's noctalia panel and switch to it.")
+  (pick-tree-panel
+   (panel-picker "tree" "Focus a window" '("orrery" "--json" "tree") '("orrery" "focus-window"))
+   "Show the current context's tree in orrery's noctalia panel; pick a window to focus it."))
 
 
 ;; stuff the shell provides
@@ -201,7 +206,7 @@ context, 2 for the one used before it, and so on."
 (bind "Ctrl+Alt+Shift+l" 'show-clock)
 
 (bind "Super+Shift+j" 'pick-window-panel) ; was pick-window, noctalia dmenu
-(bind "Super+Shift+t" 'pick-tree)
+(bind "Super+Shift+t" 'pick-tree-panel) ; was pick-tree, noctalia dmenu
 (bind "Super+j" 'pick-context-panel) ; was pick-context, noctalia dmenu
 (bind "Super+Ctrl+Shift+r" 'stop) ;; restart intact from .worktrees/stable
 (bind "Super+t" 'toggle-share)
