@@ -8,9 +8,15 @@
     (asdf:load-system "orrery")))
 (in-package #:orrery) ; TODO: probably something else
 
-(load "~/dev/orrery/src/commands/commands.lisp") ;; load default binds
-(load "~/.config/orrery/extend.lisp")
-(load "~/.config/orrery/commands.lisp")
+;; Load the default binds to reset the keymap to them at the REPL. Off: the
+;; system has already loaded this file, and a hardcoded checkout can be a
+;; generation behind the image, which fails silently (the new FOCUS hands
+;; PLAN-NEIGHBOUR a run where the old one takes a window: nothing moves).
+;; Resolve it through the image's own system if it is ever wanted again.
+;; (load (asdf:system-relative-pathname "orrery" "src/commands/commands.lisp"))
+
+(load (merge-pathnames "extend.lisp" *load-pathname*))
+(load (merge-pathnames "commands.lisp" *load-pathname*))
 
 ;;;; Style: chrome sizes, colours and fonts (orrery DEC-036). These are
 ;;;; orrery's shipped values (ORRERY.WM:DEFAULT-STYLE), written out so they can
@@ -24,27 +30,13 @@
 ;;;; :bar-height here.
 
 (set-style
- :inner-gap 20 :nested-gap 0              ; between neighbours, half per side;
-                                        ;   nil: a nested container's children too
- :padding '(8 8 8 8)          ; a cell's inset before its tiles: top right
-                                        ;   bottom left
+ :inner-gap 20 :nested-gap 0
+ :padding '(8 8 8 8)          ; top right bottom left
 
- ;; :rings (list (make-ring :width 1 :reserved-p t
- ;;                         :focused "#282828" :unfocused "#282828")
- ;;              (make-ring :width 0 :reserved-p nil
- ;;                         :focused "#33442299"))
-
- :rings (list (make-ring :width 1 :reserved-p nil
-                         :focused "#d5772099")
-              (make-ring :width 1 :reserved-p nil
-                         :focused "#d5772077")
-              (make-ring :width 2 :reserved-p nil
-                         :focused "#d5772055")
-              (make-ring :width 2 :reserved-p nil
-                         :focused "#d5772033"))
-
- :rings (list (make-ring :width 0))
-
+ :rings (list (make-ring :width 1 :reserved-p nil :focused "#d5772099")
+              (make-ring :width 1 :reserved-p nil :focused "#d5772077")
+              (make-ring :width 2 :reserved-p nil :focused "#d5772055")
+              (make-ring :width 2 :reserved-p nil :focused "#d5772033"))
 
  :inner-border '(:width 1 :focused "#555544" :unfocused "#343434")
  :outer-border '(:width 3 :reserved-p nil :focused "#282828" :unfocused "#282828")
@@ -55,8 +47,8 @@
  ;;   colour a band is skipped but still counted. An unreserved ring draws in
  ;;   the gap outside the window; :reserved-p t instead takes its width from
  ;;   the window, so its content shrinks. () for no border at all.
- :bar-height 22               ; a title or folded strip; 0 collapses it
- :title-bars t               ; t gives every visible tiled window a title
+ :bar-height 22              ; a title or folded strip; 0 collapses it
+ :title-bars t               ; gives every visible tiled window a title
 
  :tab-focused '("#d58600" "#555544")   ; a shared tab bar: (fill text) for the
  :tab-active '("#303540" "#666666")    ;   focused tab, the container's active
@@ -67,9 +59,8 @@
  :bar-inactive '("#282828" "#999988")
 
  :bar-border "#555544"        ; the 1px line inside a bar, and the focused
-                                        ;   window's inner border too, so it wants to
-                                        ;   read on every face: one colour, not a pair
- :selection-width 3           ; the selection outline; 0 draws none
+                                        ;   window's inner border
+ :selection-width 3
  :selection-colour "#00bbff"
 
  :font-family "ZedMono Nerd Font Mono Extd"
@@ -77,8 +68,6 @@
 
  :float-offset '(16 16)       ; where a new float lands, from its predecessor
  :float-margin 32)            ; how much of a clamped float stays on screen
-
-
 
 ;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
 ;;;; already has the media, brightness, lock, display power and screenshot
@@ -116,12 +105,59 @@
   (pick-context "orrery contexts | noctalia dmenu | orrery switch-context -"
                 "Pick a context in noctalia and switch to it.")
   (pick-window "orrery windows | noctalia dmenu | orrery attach-window -"
-               "Pick a window in noctalia and attach it to the current context."))
+               "Pick a window in noctalia and attach it to the current context.")
+  ;; The tree on demand (orrery IDE-009), a prototype: `$ orrery tree`'s own
+  ;; lines, shown as they are. A window line already carries its `@id` in the
+  ;; text, so there is no tab: noctalia shows a line's subtitle only when the
+  ;; line has one (launcher_panel.cpp:380), and one line a row reads as text.
+  ;; FOCUS-WINDOW takes a designator only, so the id comes back out of the
+  ;; picked line: `@` and everything up to the next space, last one in the line
+  ;; (ids are nanoids, `src/model/ids.lisp`, so no numeric pattern fits, and a
+  ;; title may hold an `@` of its own before the id). A picked container line
+  ;; has no id, and the context line's is the context's, so nothing focuses.
+  ;; Escape closes it.
+  (pick-tree
+   "orrery --json tree | jq -r '.[].text' | noctalia dmenu | grep -o '@[^ ]*' | tail -1 | xargs -r orrery focus-window"
+   "Show the current context's tree in noctalia; pick a window to focus it."))
 
-;;
-;; (KEY... TARGET): several keys share a target, so Super may be held from the
-;; prefix or not. Below the modes, (bind '("Keys...") 'target) takes the same
-;; form (orrery IMP-140).
+;; Pickers in a noctalia plugin panel (orrery IMP-139), a prototype. The plugin
+;; is ./noctalia/picker, added to noctalia as a path source. It runs SOURCE,
+;; shows its items as KIND ("window" or "context") says, and runs ACTION with
+;; the chosen item's @id appended: the same list | pick | act as above, with
+;; icons, contexts and fuzzy search. ~S writes a string as JSON does, for the
+;; plain strings here; none may hold a ', which ends the shell quote.
+(defun panel-picker (kind prompt source action)
+  "The shell line that opens orrery's noctalia picker over SOURCE, for ACTION."
+  (format nil "noctalia msg panel-open orrery/picker:pick '{\"kind\":~S,\"prompt\":~S,\"source\":[~{~S~^,~}],\"action\":[~{~S~^,~}]}'"
+          kind prompt source action))
+
+;; CONTEXTS with each context's recency, so the picker can sort by use as well
+;; as by sequence (Tab toggles). Two reaches into internals, WM-CONTEXTS (most
+;; recently used first) and CONTEXT-ITEM: a promotion candidate, the field on
+;; CONTEXTS itself.
+(defquery contexts-with-recency ()
+  "Every context as CONTEXTS serves it, plus its recency: 1 for the current
+context, 2 for the one used before it, and so on."
+  (:fields (id :id) (position :integer) (name :string) (current :boolean)
+           (windows :ids) (recency :integer))
+  (:line name position id)
+  (let ((recent (orrery.wm::wm-contexts *wm*)))
+    (loop for context in (context-sequence *wm*)
+          for position from 1
+          collect (append (orrery.commands::context-item context position)
+                          (list :recency (1+ (position context recent)))))))
+
+(define-shell-commands
+  (pick-window-panel
+   (panel-picker "window" "Attach a window" '("orrery" "--json" "windows") '("orrery" "attach-window"))
+   "Pick a window in orrery's noctalia panel and attach it to the current context.")
+  (pick-context-panel
+   (panel-picker "context" "Switch context" '("orrery" "--json" "contexts-with-recency")
+                 '("orrery" "switch-context"))
+   "Pick a context in orrery's noctalia panel and switch to it."))
+
+
+;; stuff the shell provides
 (defkeymap (shell-mode)
   ("space" leave-keymap)
   ("Super+Shift+u" "Shift+u" toggle-dnd)
@@ -135,8 +171,9 @@
   ("Super+y" "y" toggle-wallpaper)
   ("Super+u" "u" toggle-notifications))
 
-;; KEY BINDINGS GO HERE
-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; KEY BINDINGS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (bind "Ctrl+Alt+Delete" 'open-session-panel)
 (bind "Ctrl+Shift+grave" 'toggle-quick-terminal)
 
@@ -163,8 +200,9 @@
 (bind "Super+l" 'toggle-control-center)
 (bind "Ctrl+Alt+Shift+l" 'show-clock)
 
-(bind "Super+Shift+j" 'pick-window)
-(bind "Super+j" 'pick-context)
+(bind "Super+Shift+j" 'pick-window-panel) ; was pick-window, noctalia dmenu
+(bind "Super+Shift+t" 'pick-tree)
+(bind "Super+j" 'pick-context-panel) ; was pick-context, noctalia dmenu
 (bind "Super+Ctrl+Shift+r" 'stop) ;; restart intact from .worktrees/stable
 (bind "Super+t" 'toggle-share)
 (bind "Super+Shift+s" 'strip)
