@@ -412,15 +412,52 @@ each with every key bound to it."
              ("Super+Ctrl+Alt+Shift+e" "dev.noctalia.luciole" "luciole")
              ("Super+e" "io.github.lgse.Strata" "strata")
 
-             ("Ctrl+Alt+Shift+g" "signal" "signal")
-             ("Ctrl+Alt+Shift+y" "spotify" "spotify")
-             ("Ctrl+Alt+Shift+1" "1password" "com.1password.OnePassword")
-             ("Ctrl+Alt+Shift+c" "fastmail" "com-fastmail-fastmail")
+             ("Ctrl+Alt+Shift+c" "com-fastmail-fastmail" "fastmail")
                                         ;("Ctrl+Alt+Shift+d" "discord")
                                         ;("Ctrl+Alt+Shift+c" "edit")
              )
       do (let ((app-id app-id) (command command))
            (bind key (lambda () (raise-or-run app-id command)))))
+
+;; Per-application scratchpads (orrery SL-030). A pad is a hidden context
+;; holding one app's window, floated at BOX: (x y width height) as fractions
+;; of the screen, *DEFAULT-PAD-BOX* when left out. Its key toggles it: shown
+;; over the current context, or hidden again. A shown pad that is empty
+;; launches COMMAND, and the next window MATCH (or APP-ID) accepts lands in
+;; it. A window opened before its pad existed is not claimed: focus it and
+;; run (send-to-pad "music") from the REPL.
+;; An app id's case varies with the toolkit and with Wayland or XWayland, so
+;; an app pad matches its app ids ignoring case. BOX left out (or NIL) means
+;; *DEFAULT-PAD-BOX*.
+(defmacro define-app-pad (name app-ids command &optional box)
+  "Define the pad NAME for the application COMMAND launches: it claims a window
+whose app id is one of APP-IDS (a string or a list), case ignored, floated at
+BOX."
+  `(define-pad ,name :command ,command :box ,box
+     :match (let ((app-ids ',(uiop:ensure-list app-ids)))
+              (lambda (window)
+                (member (window-app-id window) app-ids :test #'string-equal)))))
+
+(define-app-pad "music" "spotify" "spotify" '(1/8 1/8 3/4 3/4))
+(define-app-pad "passwords" ("1password" "com.onepassword.OnePassword") "1password"
+  '(1/4 1/6 1/2 2/3))
+(define-app-pad "signal" "signal" "signal-desktop" '(2/8 2/8 3/5 3/5))
+(define-app-pad "email" "com-fastmail-fastmail" "fastmail" '(2/8 2/8 3/5 3/5))
+(define-app-pad "discord" "discord" "discord" '(2/8 2/8 3/5 3/5))
+;; "free" has no definition: it launches nothing and claims nothing, and holds
+;; whatever (send-to-pad "free") puts there.
+
+;; Lambdas until orrery IMP-019.
+(loop for (key pad) in '(
+                         ("Ctrl+Alt+Shift+1" "passwords")
+                         ("Ctrl+Alt+Shift+2" "music")
+                         ("Ctrl+Alt+Shift+3" "signal")
+                         ("Ctrl+Alt+Shift+4" "email")
+                         ("Ctrl+Alt+Shift+o" "discord")
+                         ("Ctrl+Alt+Shift+n" "free"))
+      do (let ((pad pad))
+           (bind key (lambda () (toggle-show-pad pad)))))
+(bind "Super+Ctrl+Alt+Shift+n" (lambda () (send-to-pad "free")))
 
 (defparameter *services*
   '("noctalia"
