@@ -10,11 +10,11 @@
       },
       "locked": {
         "dir": "flakes/agents",
-        "lastModified": 1797164589,
-        "narHash": "sha256-RcMUgVUKGH5jffExm5rk+zmfElZdKyvkz9Vo64NIYS4=",
+        "lastModified": 1797307373,
+        "narHash": "sha256-LKm12Ddq3YHyknamfjucWKXSbTUBV5DWUM0hgPhJyt0=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "f7d847162395140beacc30da7d93c8575fec2067",
+        "rev": "b1cdfa387589e4fea42b8f63655504a3fd1d81bd",
         "type": "github"
       },
       "original": {
@@ -1974,11 +1974,11 @@
         "nixpkgs-stable": "nixpkgs-stable"
       },
       "locked": {
-        "lastModified": 1797164375,
-        "narHash": "sha256-EkN1voDab47OyEUKcoYmeAREHVZ0UEYj/WFVQfOm5H8=",
+        "lastModified": 1797231526,
+        "narHash": "sha256-vvT/Dd27EhJhRaaDTjiZtVb7OsxOgm/JmUg2tVOtkNI=",
         "owner": "nix-community",
         "repo": "emacs-overlay",
-        "rev": "37162f4b17f61cb4c02f02654888d38583402870",
+        "rev": "2ecff68bb0ce9b90b9b4b599722fb786aa92a865",
         "type": "github"
       },
       "original": {
@@ -9084,11 +9084,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797163061,
-        "narHash": "sha256-kAQ1g0Li18QEeWWc08PGu7aV51SiRuiJSJsdwb0SgYI=",
+        "lastModified": 1797307366,
+        "narHash": "sha256-t3sdw87gcE2tmlcvWhakBGuJLCCK4qBJhodHr/kXctg=",
         "owner": "davidlee",
         "repo": "zmux",
-        "rev": "e4e8415ce9d9630fe4ce8adddb8455d60dbf4c11",
+        "rev": "211ee945f7677dabc6fd7f39937638fd9b1df23b",
         "type": "github"
       },
       "original": {
