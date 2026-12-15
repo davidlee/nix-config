@@ -37,6 +37,9 @@ if [[ "Darwin" != "$(uname -o)" ]]; then
 
   eval "$(dircolors -b)"
 
+  # zp: Ctrl-O opens a session in a new window. +new-window is Linux only.
+  export ZP_WINDOW_CMD='ghostty +new-window -e'
+
 fi
 
 export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
