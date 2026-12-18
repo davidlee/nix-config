@@ -9,13 +9,25 @@
   inherit (import ./test-fixtures.nix {inherit pkgs jail-nix;}) fakeBwrapAgents;
   agents = fakeBwrapAgents;
 
-  # Each jail under test: its launcher and the harness it registers as, or
-  # null for a jail that must not call postal-launch.
+  # The jails that register, each with the harness it registers as, and the
+  # jails that must not call postal-launch.
   registering = {
-    claude = agents.makeJailedClaude {};
-    codex = agents.makeJailedCodex {};
-    pi = agents.makeJailedPi {};
-    pi-research = agents.makeJailedPi {name = "pi-research";};
+    claude = {
+      jail = agents.makeJailedClaude {};
+      harness = "claude";
+    };
+    codex = {
+      jail = agents.makeJailedCodex {};
+      harness = "codex";
+    };
+    pi = {
+      jail = agents.makeJailedPi {};
+      harness = "pi";
+    };
+    pi-research = {
+      jail = agents.makeJailedPi {name = "pi-research";};
+      harness = "pi";
+    };
   };
   off = {
     shell = agents.makeJailedAgent {
@@ -104,14 +116,9 @@ in
       refute grep -Fq -- POSTAL_LATER "$argv"
       warnings 0
     }
-    ${lines (name: jail: ''check_registers ${launcher name jail} ${
-        if pkgs.lib.hasPrefix "pi" name
-        then "pi"
-        else name
-      }'')
-    registering}
+    ${lines (name: r: "check_registers ${launcher name r.jail} ${r.harness}") registering}
 
-    claude=${launcher "claude" registering.claude}
+    claude=${launcher "claude" registering.claude.jail}
 
     # Failure: postal-launch's own line, no warning of ours, no postal arguments.
     launch "$claude" "$with_stub" ZMX_SESSION=p.1 STUB_MODE=fail

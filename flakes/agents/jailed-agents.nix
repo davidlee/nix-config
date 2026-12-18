@@ -731,6 +731,10 @@
     assert !(lib.hasPrefix "jailed-" name) || throw "jailed-${name}: the maker adds the jailed- prefix; pass name = \"${lib.removePrefix "jailed-" name}\"";
     assert (builtins.match "[A-Za-z0-9][A-Za-z0-9._-]*" homeName != null)
     || throw "persistedHome for jailed-${name} must match [A-Za-z0-9][A-Za-z0-9._-]*: ${homeName}";
+    # Spliced unescaped into the launcher's shell, as homeName is.
+    assert (postalHarness == null)
+    || (builtins.match "[a-z][a-z0-9-]*" postalHarness != null)
+    || throw "postalHarness for jailed-${name} must match [a-z][a-z0-9-]*: ${postalHarness}";
     assert !(ephemeralHome && persistedHome != null) || throw "jailed-${name}: ephemeralHome and persistedHome are exclusive";
     assert (subagentNames == []) || (maxSubagentDepth > 0) || throw "maxSubagentDepth must be > 0 when subagents are exposed";
     assert !quotient || mountLaunchDir || throw "jailed-${name}: quotient needs mountLaunchDir, the one root it may grant";
