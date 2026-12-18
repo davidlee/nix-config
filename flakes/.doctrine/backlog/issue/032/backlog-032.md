@@ -114,6 +114,27 @@ in `~/dev/orrery/flake.nix`; flakes takes river from there, IMP-077). Override
 river's wlroots input with a patched one. Testing needs a river restart
 (re-login). Worth proposing upstream as a wlroots merge request.
 
+## Patch status (2026-12-18)
+
+Patch in orrery: `nix/patches/wlroots-cancel-rejected-selection.patch`,
+applied to river's `wlroots_0_20` in `~/dev/orrery/flake.nix` (uncommitted
+at time of writing). It covers the clipboard and the primary selection. It
+destroys the source only when the request came from a client (non-NULL
+`client`) and the source is not already the current selection. Xwayland and
+data-control call the same functions with a NULL client and keep their own
+pointers to the source, so they are not touched.
+
+Verified with the same repro in a headless nested river, with argen as WM
+(`WLR_BACKENDS=headless WLR_RENDERER=gles2`):
+
+| river   | rejected `set_selection(src, 0)` | `cancelled` sent | Ghostty reads back   |
+|---------|----------------------------------|------------------|----------------------|
+| stock   | yes                              | no               | `PROBE-FROM-GHOSTTY` |
+| patched | yes                              | yes              | `OTHER-FROM-WLCOPY`  |
+
+Not yet verified: the live session after re-login, and the "superseded"
+branch (it shares the same helper).
+
 ## Repro script
 
 ```bash
