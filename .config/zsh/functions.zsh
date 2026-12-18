@@ -182,23 +182,12 @@ zx() {
 }
 
 #
-# Harnesses start in a session of their own, so there is nothing to remember.
-# zmx-new runs them directly where a session would not help; `command claude`
-# skips it. Functions, so scripts and delegates get the real binary.
-#
-# ZMX_NEW_RUNNER=hcom-run joins the session's project mailbox (zmux SL-001);
-# set per call, so nothing else in the shell sees it, and zmx-new applies it
-# only to an interactive launch.
-claude() { ZMX_NEW_RUNNER=hcom-run zmx-new claude "$@" }
-# --no-daemon: a shared daemon would run the hooks, with no session around them
-# (zmux IMP-006). Only for the TUI: a leading flag would hide a subcommand from
-# zmx-new, and a subcommand gets no runner.
-codex() {
-  case ${1-} in
-    '' | -*) ZMX_NEW_RUNNER=hcom-run zmx-new codex --no-daemon "$@" ;;
-    *) zmx-new codex "$@" ;;
-  esac
-}
+# claude, codex and pi start through postal-run (postal SL-004).
+if (( $+commands[postal-run] )); then
+  postal_zsh=${commands[postal-run]:A:h:h}/share/postal/postal.zsh
+  [[ -r $postal_zsh ]] && source $postal_zsh
+  unset postal_zsh
+fi
 # hcom reads HCOM_DIR, not the directory: inside a zmx session, a bare `hcom`
 # uses the session's project mailbox (hcom-env). An explicit HCOM_DIR wins.
 # Outside a session there is no mailbox to pick (zmux backlog follow-up).
