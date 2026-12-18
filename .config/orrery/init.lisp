@@ -57,6 +57,7 @@
  :bar-focused '("#d58600" "#ffffff")   ; a title or folded strip, same three
  :bar-active '("#303540" "#666666")    ;   cases as the tabs
  :bar-inactive '("#282828" "#999988")
+ :bar-minimised '("#4a2f2a" "#b89890") ; a minimised window's bar or tab
 
  :bar-border "#555544"        ; the 1px line inside a bar, and the focused
                                         ;   window's inner border
@@ -68,6 +69,8 @@
 
  :float-offset '(16 16)       ; where a new float lands, from its predecessor
  :float-margin 32)            ; how much of a clamped float stays on screen
+
+(setf *double-click-interval* 220) ; ms: a double-click on a title (default 300)
 
 ;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
 ;;;; already has the media, brightness, lock, display power and screenshot
@@ -145,7 +148,7 @@ and DELETE when given; with PREVIEW, in the wide panel with a preview."
   "Every window as WINDOWS serves it, plus its foreign-toplevel identifier and
 the size it took."
   (:fields (id :id) (app-id :string) (title :string) (focused :boolean)
-           (contexts :ids) (attributes :attributes) (identifier :string)
+           (contexts :ids) (minimised :ids) (attributes :attributes) (identifier :string)
            (width :integer) (height :integer))
   (:line title app-id id)
   (loop for window in (wm-windows *wm*)
@@ -245,6 +248,31 @@ focus it; one the context already holds is just focused.")
    "Show the current context's tree in orrery's noctalia panel; pick a window to focus
 it, or press Delete to detach it from the context."))
 
+;; A window clipboard, a prototype: copy the selection's windows, or the
+;; focused one, then attach them in another context without the picker. One
+;; key pastes when the clipboard holds a window, else opens the picker. Paste
+;; empties it. A window closed since the copy is dropped. Reaches
+;; SELECTED-RUN-WINDOWS and FOCUSED-WINDOW: promotion candidates.
+(defvar *window-clipboard* '()
+  "The windows COPY-WINDOWS took, for PASTE-WINDOWS.")
+
+(defcommand copy-windows ()
+  "Copy the selected windows, or else the focused one, for PASTE-WINDOWS."
+  (setf *window-clipboard*
+        (or (orrery.commands::selected-run-windows)
+            (remove nil (list (orrery.commands::focused-window))))))
+
+(defcommand paste-windows ()
+  "Attach the copied windows to the current context and focus the first, then
+empty the clipboard. With nothing copied, pick a window in the panel instead."
+  (let ((windows (remove-if-not (lambda (window) (member window (wm-windows *wm*)))
+                                *window-clipboard*)))
+    (setf *window-clipboard* '())
+    (if windows
+        (progn (mapc #'attach-window windows)
+               (focus-window (first windows)))
+        (pick-window-panel))))
+
 ;; Key help for modes (orrery IDE-029), a prototype. While a mode in
 ;; *KEY-HELP-MODES* is up, the picker plugin's `keys` panel lists its binds:
 ;; the keys, the command, and the command's first doc line. The panel never
@@ -328,6 +356,7 @@ each with every key bound to it."
 ;; stuff the shell provides
 (defkeymap (shell-mode)
   ("space" leave-keymap)
+  ("Super+l" toggle-control-center)
   ("Super+Shift+u" "Shift+u" toggle-dnd)
   ("Super+c" "c" toggle-clipboard)
   ("Super+Ctrl+m" "Ctrl+m" "m" reset-mic-volume)
@@ -339,9 +368,13 @@ each with every key bound to it."
   ("Super+y" "y" toggle-wallpaper)
   ("Super+u" "u" toggle-notifications))
 
+(defkeymap (layout-mode)
+  ("space" leave-keymap)) ; TODO: set layouts - vhscm ..
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; KEY BINDINGS
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (bind "Ctrl+Alt+Delete" 'open-session-panel)
 (bind "Ctrl+Shift+grave" 'toggle-quick-terminal)
 
@@ -365,22 +398,36 @@ each with every key bound to it."
 
 (bind "Super+Shift+b" 'toggle-title-bars)
 (bind "Super+Ctrl+b" 'toggle-context-title-bars)
-(bind "Super+l" 'toggle-control-center)
-(bind "Ctrl+Alt+Shift+l" 'show-clock)
-(bind "Super+Alt+v" 'pin)
-(bind "Super+Ctrl+v" 'unpin)
 
-(bind "Super+Shift+j" 'pick-window-panel) ; was pick-window, noctalia dmenu
-(bind "Super+Shift+t" 'pick-tree-panel) ; was pick-tree, noctalia dmenu
-(bind "Super+j" 'pick-context-panel) ; was pick-context, noctalia dmenu
-(bind "Super+Ctrl+Shift+r" 'stop) ;; restart intact from .worktrees/stable
+(bind "Super+l" 'toggle-floating)
+;; a mode's keys are not looked up in the root keymap
+(bind "Super+l" 'toggle-floating :keymap 'selection-mode)
+(bind "Super+l" 'toggle-floating :keymap 'shape-mode)
+(bind "Super+Shift+l" 'focus-other-layer)
+(bind "Super+Ctrl+l" 'pin)
+;; Hide or show a tier (orrery SL-035): this context's floats, the pins, the pad.
+(bind "Super+F1" 'toggle-show-floats)
+(bind "Super+F2" 'toggle-show-pinned)
+(bind "Super+F3" 'toggle-show-pad-tier)
+
+(bind "Super+c" 'copy-windows)
+(bind "Super+Alt+c" 'copy-windows)
+(bind "Super+v" 'paste-windows) ; was pick-window-panel, which it falls back to
+
+(bind "Super+Shift+r" 'cycle-column-width)
+(bind "Super+Shift+t" 'pick-tree-panel)
+(bind "Super+Ctrl+Shift+r" 'stop) ;; *restart* intact from .worktrees/stable
+(bind "Super+j" 'pick-context-panel)
 (bind "Super+t" 'toggle-share)
 (bind "Super+Shift+s" 'strip)
 (bind "Super+Shift+g" 'toggle-gaps)
 (bind "Super+Shift+e" 'exit-session)
 (bind "Super+p" 'shape-mode)
 (bind "Super+q" 'close-window)
-(bind "Super+Shift+w" 'strip-width-cycle)
+(bind "Super+Shift+m" 'minimise)
+(bind "Super+Alt+m" 'restore-last)
+(bind "Super+Alt+Shift+m" 'detach-minimised)
+
 (bind "Super+k" 'start-kitty)
 
 (bind "Super+Shift+comma" 'shell-mode)
@@ -405,17 +452,15 @@ each with every key bound to it."
 ;; order, or start it. Lambdas until orrery IMP-019.
 (loop for (key app-id command)
         in '(("Ctrl+Alt+Shift+grave" "emacs" "emacsclient -n -c")
+             ("Ctrl+Alt+Shift+z" "dev.zed.Zed" "zed")
              ("Super+apostrophe" "com.mitchellh.ghostty" "ghostty")
              ("Ctrl+Alt+Shift+b" "firefox-devedition" "firefox")
              ("Super+semicolon" "kitty" "kitty")
-             ("Ctrl+Alt+Shift+e" "org.kde.dolphin" "dolphin")
-             ("Super+Ctrl+Alt+Shift+e" "dev.noctalia.luciole" "luciole")
-             ("Super+e" "io.github.lgse.Strata" "strata")
 
-             ("Ctrl+Alt+Shift+c" "com-fastmail-fastmail" "fastmail")
-                                        ;("Ctrl+Alt+Shift+d" "discord")
-                                        ;("Ctrl+Alt+Shift+c" "edit")
-             )
+             ;; TODO: pick one ...
+             ("Ctrl+Alt+Shift+e" "org.kde.dolphin" "dolphin") ;; meh-e
+             ("Super+Ctrl+Alt+Shift+e" "dev.noctalia.luciole" "luciole")
+             ("Super+e" "io.github.lgse.Strata" "strata"))
       do (let ((app-id app-id) (command command))
            (bind key (lambda () (raise-or-run app-id command)))))
 
@@ -444,20 +489,26 @@ BOX."
 (define-app-pad "signal" "signal" "signal-desktop" '(2/8 2/8 3/5 3/5))
 (define-app-pad "email" "com-fastmail-fastmail" "fastmail" '(2/8 2/8 3/5 3/5))
 (define-app-pad "discord" "discord" "discord" '(2/8 2/8 3/5 3/5))
+(define-app-pad "notes" "com.system76.CosmicEdit" "cosmic-edit" '(2/8 2/8 3/5 3/5))
+(define-app-pad "clock" "clock.clock.clock" "~/.local/bin/clock" '(1/5 1/5 1/5 1/5))
 ;; "free" has no definition: it launches nothing and claims nothing, and holds
 ;; whatever (send-to-pad "free") puts there.
 
 ;; Lambdas until orrery IMP-019.
-(loop for (key pad) in '(
-                         ("Ctrl+Alt+Shift+1" "passwords")
+(loop for (key pad) in '(("Ctrl+Alt+Shift+1" "passwords")
                          ("Ctrl+Alt+Shift+2" "music")
                          ("Ctrl+Alt+Shift+3" "signal")
                          ("Ctrl+Alt+Shift+4" "email")
-                         ("Ctrl+Alt+Shift+o" "discord")
-                         ("Ctrl+Alt+Shift+n" "free"))
+                         ("Ctrl+Alt+Shift+5" "discord")
+                         ("Ctrl+Alt+Shift+6" "notes")
+                         ("Ctrl+Alt+Shift+0" "clock")
+                         ("Ctrl+Alt+Shift+n" "free")
+                         ("Super+n" "free")
+                         )
       do (let ((pad pad))
            (bind key (lambda () (toggle-show-pad pad)))))
-(bind "Super+Ctrl+Alt+Shift+n" (lambda () (send-to-pad "free")))
+(bind "Super+Ctrl+Alt+Shift+b" (lambda () (send-to-pad "free"))) ;; hyper-b is easier to press
+(bind "Super+Shift+n" (lambda () (send-to-pad "free"))) ;; hyper-b is easier to press
 
 (defparameter *services*
   '("noctalia"

@@ -78,6 +78,26 @@ local function orphan(w)
   return #(w.contexts or {}) == 0
 end
 
+local currentContext -- the current context's id, from the window kind's lookup
+
+-- A window minimised in the current context, itself or by a container around it.
+local function minimisedHere(w)
+  return table.find(w.minimised or {}, currentContext) ~= nil
+end
+
+-- How a row marks an item out of sight, by the state's name: the lead dims, and
+-- the badge names the state in the state's colour. Orphan and minimised rows
+-- of every kind read alike.
+local OUT_OF_SIGHT = { orphan = "tertiary", minimised = "secondary" }
+
+local function outOfSight(row, state, badge)
+  state = state or nil
+  row.muted = state ~= nil
+  row.badge = state and (badge ~= "" and badge .. "  " or "") .. state or badge
+  row.badgeColor = state and OUT_OF_SIGHT[state]
+  return row
+end
+
 local function contextNamesOf(ids)
   local names = {}
   for _, id in ipairs(ids or {}) do
@@ -86,25 +106,36 @@ local function contextNamesOf(ids)
   return names
 end
 
--- A tree item (`orrery --json tree`) carries its rule, title, weight and focus
--- only in its TEXT, the line `orrery tree` prints. These read them back out.
-local function treeLabel(item)
-  local label = item.text:gsub("^%s*%*?%s*", ""):gsub("%s+×[%d.]+$", "")
-  return label
+-- A tree item (`orrery --json tree`) carries its rule, title, weight, width,
+-- focus and whether it is minimised only in its TEXT, the line `orrery tree`
+-- prints: a focus `*`, the label, then the marks `  ×W`, `  width X` and
+-- `  minimised`, each optional, in that order. This reads them back onto ITEM
+-- (promotion candidate: the marks as fields of the tree query).
+local function parseTreeLine(item)
+  local text = item.text
+  item.focused = item.kind == "window" and text:match("^%s*%*") ~= nil
+  item.minimised = text:match("%s+minimised$") ~= nil
+  text = text:gsub("%s+minimised$", ""):gsub("%s+width [%d.]+$", "")
+  local weight = text:match("%s+×([%d.]+)$")
+  item.weight = weight and ("×" .. weight) or ""
+  item.label = text:gsub("%s+×[%d.]+$", ""):gsub("^%s*%*?%s*", "")
 end
 
-local function treeWeight(item)
-  local weight = item.text:match("×([%d.]+)$")
-  return weight and ("×" .. weight) or ""
-end
-
-local function treeFocused(item)
-  return item.kind == "window" and item.text:match("^%s*%*") ~= nil
+-- Whether ITEM is out of sight: minimised itself, or in a minimised container.
+local function treeMinimised(item)
+  local node = item
+  while node do
+    if node.minimised then
+      return true
+    end
+    node = node.parent
+  end
+  return false
 end
 
 local function treeText(item)
   local w = windowsById[item.id] or {}
-  return table.concat({ str(w.title) or treeLabel(item), str(w.app_id) or "" }, " ")
+  return table.concat({ str(w.title) or item.label, str(w.app_id) or "" }, " ")
 end
 
 -- Whether a collapsed container hides ITEM.
@@ -203,6 +234,9 @@ local kinds = {
       take = function(contexts)
         for _, c in ipairs(contexts) do
           contextNames[c.id] = str(c.name) or tostring(c.position)
+          if c.current then
+            currentContext = c.id
+          end
         end
       end,
     },
@@ -211,20 +245,18 @@ local kinds = {
     end,
     preview = windowTarget,
     row = function(w)
-      local where = contextNamesOf(w.contexts)
-      return {
+      return outOfSight({
         icon = iconFor(str(w.app_id)),
         glyph = "app-window",
-        muted = orphan(w),
         title = str(w.title) or str(w.app_id) or w.id,
         subtitle = str(w.app_id) or "",
-        badge = (#where > 0 and table.concat(where, " · ") or "orphan") .. (w.focused and "  ●" or ""),
-        badgeColor = orphan(w) and "tertiary" or nil,
-      }
+      }, (orphan(w) and "orphan") or (minimisedHere(w) and "minimised") or nil,
+        table.concat(contextNamesOf(w.contexts), " · ") .. (w.focused and "  ●" or ""))
     end,
     views = {
       { name = "all", label = "All windows" },
       { name = "orphans", label = "Orphans only", keep = orphan },
+      { name = "minimised", label = "Minimised here", keep = minimisedHere },
     },
   },
   context = {
@@ -266,6 +298,7 @@ local kinds = {
         if item.kind ~= "context" then
           path[item.depth + 1] = item
           item.parent = path[item.depth]
+          parseTreeLine(item)
           table.insert(out, item)
         end
       end
@@ -281,32 +314,29 @@ local kinds = {
     end,
     first = function(rows)
       for index, item in ipairs(rows) do
-        if item.kind == "window" and (query ~= "" or treeFocused(item)) then
+        if item.kind == "window" and (query ~= "" or item.focused) then
           return index
         end
       end
       return nil
     end,
     row = function(item)
-      if item.kind == "container" then
-        return {
-          depth = item.depth,
-          caret = collapsible(item) and ((query == "" and collapsed[item.id]) and "chevron-right" or "chevron-down") or nil,
-          glyph = "layout-columns",
-          title = treeLabel(item),
-          subtitle = nil,
-          badge = treeWeight(item),
-        }
-      end
       local w = windowsById[item.id] or {}
-      return {
-        depth = item.depth,
+      local row = item.kind == "container" and {
+        caret = collapsible(item) and ((query == "" and collapsed[item.id]) and "chevron-right" or "chevron-down") or nil,
+        glyph = "layout-columns",
+        title = item.label,
+      } or {
         icon = iconFor(str(w.app_id)),
         glyph = "app-window",
-        title = str(w.title) or treeLabel(item),
+        title = str(w.title) or item.label,
         subtitle = str(w.app_id) or "",
-        badge = treeWeight(item) .. (treeFocused(item) and "  ●" or ""),
       }
+      row.depth = item.depth
+      -- The pill sits on the minimised item; everything inside it dims too.
+      outOfSight(row, item.minimised and "minimised", item.weight .. (item.focused and "  ●" or ""))
+      row.muted = treeMinimised(item)
+      return row
     end,
     keys = {
       -- Toggle a container (the root stays open); a window falls through to a pick.

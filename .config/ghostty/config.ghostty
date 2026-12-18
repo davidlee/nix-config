@@ -10,7 +10,7 @@ macos-option-as-alt = true
 
 clipboard-read = allow
 clipboard-write = allow
-copy-on-select = clipboard
+copy-on-select = true
 right-click-action = copy-or-paste
 
 confirm-close-surface = false

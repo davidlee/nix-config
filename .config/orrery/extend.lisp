@@ -60,16 +60,8 @@ master."
 (defvar *master-stack-traits* (rule-traits 'master-stack)
   "Master-stack's traits as orrery shipped them.")
 
-(let ((traits *master-stack-traits*))
-  (setf (rule-traits 'master-stack)
-        (make-rule-traits :axis (rule-traits-axis traits)
-                          :transparent-p (rule-traits-transparent-p traits)
-                          :move-edge (rule-traits-move-edge traits)
-                          :step (rule-traits-step traits)
-                          :beside (rule-traits-beside traits)
-                          :entry 'master-stack-entry-as-master
-                          :mirror (rule-traits-mirror traits)
-                          :reserve (rule-traits-reserve traits))))
+(setf (rule-traits 'master-stack)
+      (rule-traits-with *master-stack-traits* :entry 'master-stack-entry-as-master))
 
 ;;;; Introspection, from SLY: (show-tree) for the current context, (show-tree 5)
 ;;;; for the fifth. Prints the server's own tree query (SPEC-001), so
