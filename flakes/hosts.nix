@@ -35,6 +35,7 @@
   # system -> overlay. See ./overlays/agents.nix.
   agentsOverlay = import ./overlays/agents.nix {inherit inputs;};
   agentsHostOverlay = import ./overlays/agents-host.nix {inherit inputs;};
+  postalOverlay = import ./overlays/postal.nix {inherit inputs;};
   linuxSystems = lib.filter (lib.hasSuffix "-linux") config.systems;
 
   validate = import ./host-meta.nix lib;
@@ -106,6 +107,7 @@
       inputs.llm-agents.overlays.shared-nixpkgs
       inputs.zmux.overlays.default
       (agentsHostOverlay system) # after llm-agents: replaces its hcom
+      (postalOverlay system) # postal-launcher, where postal builds it
     ];
     imports = [(stableModule system)];
   };
@@ -200,6 +202,7 @@
       server = c.config.home.sessionVariables.SCCACHE_SERVER_UDS or null;
       sccache = lib.any (p: lib.getName p == "sccache") c.config.home.packages;
     };
+    hasPostal = c: lib.any (p: lib.getName p == "postal-launcher") c.config.home.packages;
     withDevEnv = {
       wrapper = "sccache";
       sccache = true;
@@ -243,6 +246,17 @@
         (homeEmacs (mkHome "Sleipnir" hosts.Sleipnir withEwm) == emacsBuilds.emacs-ewm.outPath))
       (expect "with compositor.ewm, the EWM session does not run the home's Emacs"
         ((mkNixos "Sleipnir" hosts.Sleipnir withEwm).config.programs.ewm.emacsPackage.outPath == emacsBuilds.emacs-ewm.outPath))
+      # postal's launcher: Linux homes carry it; darwin's overlay output has no
+      # attribute at all, checked by presence, since a home never forces it
+      # (postal SL-004, RV-026 F-2).
+      (expect "Sleipnir's home does not carry postal-launcher (overlays/postal.nix, features/terminal.nix)"
+        (hasPostal homeConfigurations."${username}@Sleipnir"))
+      (expect "Draupnir's home carries postal-launcher, which postal builds for Linux only"
+        (!hasPostal homeConfigurations."${username}@Draupnir"))
+      (expect "the x86_64-linux postal overlay has no postal-launcher"
+        (postalOverlay "x86_64-linux" {} {} ? postal-launcher))
+      (expect "the aarch64-darwin postal overlay has a postal-launcher attribute: guard on the package, not the system"
+        (!(postalOverlay "aarch64-darwin" {} {} ? postal-launcher)))
     ]
     ++ map (host: let
       got = devEnvOf homeConfigurations."${username}@${host}";

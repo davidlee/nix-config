@@ -55,7 +55,9 @@ in [
         ]
         ++ available pkgs [
           nerd-font-patcher
-        ];
+        ]
+        # registers harness starts with postal (postal-launch, postal-run)
+        ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [postal-launcher];
     };
   }
 

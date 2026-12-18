@@ -152,6 +152,14 @@
       inputs.nixpkgs.follows = "nixpkgs-home";
     };
 
+    # postal's launcher (postal-launch, postal-run), which registers harness
+    # starts with postal; Linux homes only (overlays/postal.nix). agents/ takes
+    # no postal input.
+    postal = {
+      url = "github:davidlee/postal";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # The capsule's host-side perimeter as systemd units under dedicated uids
     # (nixosModules.capsule-perimeter, wired in features/virt/capsule.nix, which
     # also takes microvm.nix's host module through oubliette rather than locking
