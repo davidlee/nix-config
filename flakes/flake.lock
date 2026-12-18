@@ -6884,6 +6884,26 @@
         "type": "github"
       }
     },
+    "postal": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797583188,
+        "narHash": "sha256-lvdDKF46YFyG08rp8GjNxhYlZYwHz830HQzFzKaYigc=",
+        "owner": "davidlee",
+        "repo": "postal",
+        "rev": "d883e00beaf027e0131f15de4e790225976c7b9c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "davidlee",
+        "repo": "postal",
+        "type": "github"
+      }
+    },
     "pre-commit-hooks": {
       "inputs": {
         "flake-compat": "flake-compat_2",
@@ -7106,6 +7126,7 @@
         "noctalia": "noctalia",
         "orrery": "orrery",
         "panopticon": "panopticon_2",
+        "postal": "postal",
         "quotient": "quotient_2",
         "satan": "satan_2",
         "satan-attrd": "satan-attrd_2",
