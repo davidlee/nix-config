@@ -1,0 +1,46 @@
+memory_uid = "mem_01a28842262975d293929fe8a6b208a2"
+memory_key = "mem.fact.jail-nix.add-runtime-shellcheck"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "Jail add-runtime snippets are shellchecked: write empty assignments as var=''"
+summary = "add-runtime text lands in a writeShellApplication launcher, so shellcheck warnings (e.g. SC1007 on 'a= b=') fail the jail's build"
+created = "2026-12-18"
+updated = "2026-12-18"
+
+[scope]
+paths = ["agents/jailed-agents.nix"]
+globs = ["agents/*.nix"]
+commands = []
+tags = ["jail-nix", "shellcheck"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "commit"
+commit = "e61b939fc3e6e407a21ffc8f3c43307386dc7908"
+tree = "236577aa333d32986ca5b30e073599a49dc37b31"
+ref_name = "refs/heads/main"
+checkout_state_id = ""
+base_commit = "e61b939fc3e6e407a21ffc8f3c43307386dc7908"
+verified_sha = ""
+normalizer = ""
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "high"
+
+[ranking]
+severity = "medium"
+weight = 0
+
+[[source]]
+kind = "commit"
+ref = "88770d0f"
+
