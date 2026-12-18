@@ -165,6 +165,7 @@ consumer is Linux only and holds no keys of its own.
 | own sccache socket `/tmp/sccache.sock` | yes | yes | no: the host's, from `dev.env` |
 | sound: host pulse at `/run/host-pulse`, the `Stop` hook's file | yes | no | the host's |
 | zmx `state` on the launching host session: `zmx-state`, relayed over `/run/zmx-state`, no zmx socket | yes | no | the host's |
+| postal launch: the launch's directory at `/run/postal`, read-only; `POSTAL_SOCKET`, `POSTAL_RUN` | yes, for Claude, Codex and pi | no | no |
 | gateway key | yes, key `pi` | yes, key `pi` | no |
 
 The jail column is the five built-in jails. A declared jail differs as
@@ -307,6 +308,10 @@ An absent layer gives less. A broken layer fails loudly, naming the site (DEC-10
 | a declared mount's `$VAR` unset at launch | the jail refuses to start: `VAR: unbound variable` | observed once (IMP-074, nemesis:ASM-005), not tested |
 | a form's line cannot be resolved without running it | build failure | `checks.quotient-forms` |
 | the pinned `doctrine` input fails to build | every jail and form fails to build | at the lock bump; roll the pin back |
+| `postal-launch` present, outside zmx | no messaging, silent: it declines at step 1 | `checks.postal-launch` |
+| `postal-launch` missing, inside zmx or not | one warning, no messaging; the jail starts | `checks.postal-launch` |
+| `postal-launch` failing | its own line, no messaging; the jail starts | `checks.postal-launch` |
+| an incomplete result from `postal-launch`, or a missing launch directory | one warning, no messaging; the jail starts | `checks.postal-launch` |
 
 ## Responsibilities
 

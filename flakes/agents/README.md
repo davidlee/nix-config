@@ -610,6 +610,33 @@ hooks trusted through `/hooks` in the jail, again after any change to them, and
 `--no-daemon`, which `jcx` passes. Pi's comes from its pin in the home's
 `settings.json`.
 
+### Postal launch (`postalHarness`)
+
+A Claude, Codex or pi jail registers itself with postal as a launch, so the
+harness inside can send and receive project mail (`postal-launch.nix`, postal
+SL-004 DEC-014). Before bwrap, the launcher runs the host's `postal-launch
+<harness> --jail-path /run/postal`, found on the launching PATH as the zmx state
+relay finds `zmx`; agents/ takes no postal input. On success the jail gets the
+launch's directory read-only at `/run/postal`, and `POSTAL_SOCKET` and
+`POSTAL_RUN`. The broker creates the socket in that directory after the jail
+starts.
+
+`makeJailedClaude`, `makeJailedCodex` and `makeJailedPi` set `postalHarness` to
+their agent's name, so `makeJailedPi { name = "pi-research"; }` registers as
+`pi`. Every other maker, and `makeJailedAgent` itself, leaves it null.
+`postalHarness = null` turns it off; `hostIntegrations = false` drops it with
+the other host facilities, as declared jails do.
+
+Every outcome starts the jail:
+
+- outside a zmx session, `postal-launch` declines silently: no messaging;
+- `postal-launch` missing from PATH: one warning, inside zmx or not;
+- `postal-launch` failing: its own line;
+- an incomplete result, or a launch directory that does not exist: one warning.
+
+`checks.postal-launch` (`postal-launch-test.nix`) builds jails through the
+makers, with a stub `postal-launch` and the fake bwrap, and covers each case.
+
 ### In-jail quotient (`quotientServer`)
 
 `quotientServer = { package; forms; }` puts the real quotient in a jail

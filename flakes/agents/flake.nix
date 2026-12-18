@@ -82,6 +82,9 @@
         zmx-state-relay = import ./zmx-state-relay-test.nix {
           inherit pkgs jail-nix;
         };
+        postal-launch = import ./postal-launch-test.nix {
+          inherit pkgs jail-nix;
+        };
         # hcom-env and hcom-run: the behaviour tests, against the packaged
         # scripts (hcom-run built with a fake hcom).
         inherit

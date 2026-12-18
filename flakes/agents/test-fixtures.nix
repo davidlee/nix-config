@@ -10,6 +10,8 @@
   fakeAgents.packages.${system} = {
     pi = fakeAgent "pi";
     claude-code = fakeAgent "claude";
+    codex = fakeAgent "codex";
+    eca = fakeAgent "eca";
   };
   fakeBwrap = pkgs.writeShellScriptBin "bwrap" ''
     printf '%s\n' "$@" > bwrap-argv

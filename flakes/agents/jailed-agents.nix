@@ -568,10 +568,14 @@
     # (nemesis:SL-026). Exclusive with persistedHome.
     ephemeralHome ? false,
     # The host's facilities no jail declares: workspace deps from the env vars
-    # (workspaceDepsFromEnv), the malebolge bridge, the host git excludes and
-    # the zmx state relay. false drops all four, so a jail holds only what it
-    # declares (nemesis:DEC-237).
+    # (workspaceDepsFromEnv), the malebolge bridge, the host git excludes, the
+    # zmx state relay and the postal launch. false drops all five, so a jail
+    # holds only what it declares (nemesis:DEC-237).
     hostIntegrations ? true,
+    # The harness name postal records for this jail (postal-launch.nix), or
+    # null for none. Dropped with the other host facilities when
+    # hostIntegrations is false.
+    postalHarness ? null,
     # Sibling agents to expose inside the jail as depth-guarded
     # `jailed-<name>` wrappers. Either a list of names from `agentsByName`
     # (e.g. [ "pi" "codex" ]) or the string "all". A nested agent runs
@@ -696,6 +700,11 @@
       ++ lib.optionals quotient (quotientRelay.options {readOnly = readOnlyLaunchDir;})
       ++ lib.optionals (quotientServer != null) (quotientInJail.options ({inherit name;} // quotientServer))
       ++ lib.optionals hostIntegrations zmxStateRelay.options
+      ++ lib.optionals (hostIntegrations && postalHarness != null)
+      (import ./postal-launch.nix {
+        inherit (jail) combinators;
+        harness = postalHarness;
+      }).options
       ++ terminalOptions
       ++ lib.optionals exposePostgres postgresOptions
       ++ gatewayJail.options
@@ -738,7 +747,15 @@
   makers =
     lib.mapAttrs' (
       name: agent:
-        lib.nameValuePair "makeJailed${capitalise name}" (args: makeJailedAgent ({inherit name agent;} // args))
+        lib.nameValuePair "makeJailed${capitalise name}" (args:
+          makeJailedAgent ({
+              inherit name agent;
+              postalHarness =
+                if lib.elem name ["claude" "codex" "pi"]
+                then name
+                else null;
+            }
+            // args))
     )
     (agentsByName // {inherit (pkgs) zsh;});
 in
