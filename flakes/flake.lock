@@ -6775,11 +6775,11 @@
         "smut": "smut_2"
       },
       "locked": {
-        "lastModified": 1797467909,
-        "narHash": "sha256-vQxpoloIsAgwqMsyk0bBh4V59mOZrzAUOfHNwmTl7IA=",
+        "lastModified": 1797493351,
+        "narHash": "sha256-6QaNqXLOpMKVwRMSTuRkidONRhTQu08hdhMK6zmaFqg=",
         "owner": "davidlee",
         "repo": "orrery",
-        "rev": "f21667b4e2e8d5ef6abd758625696e50a6fbfcc1",
+        "rev": "0f1707264434e3c3e9148e4decc64a8e97e72790",
         "type": "github"
       },
       "original": {
