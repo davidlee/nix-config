@@ -373,7 +373,7 @@ in
       expected = [true true true];
     };
 
-    # satan.attrd needs its postgres; satan.harness needs emacsclient;
+    # satan.attrd and agents.postal need their postgres; satan.harness needs emacsclient;
     # audio.alarm calls spotify_player. No host file, whose plain selections
     # would satisfy the requires.
     testPersonalRequires = {
@@ -384,12 +384,14 @@ in
         }) [
         ["satan.attrd"]
         ["satan.attrd" "services.postgresql"]
+        ["agents.postal"]
+        ["agents.postal" "services.postgresql"]
         ["satan.harness"]
         ["satan.harness" "editor.emacs"]
         ["audio.alarm"]
         ["audio.alarm" "media.spotify"]
       ];
-      expected = [false true false true false true];
+      expected = [false true false true false true false true];
     };
 
     # Both linux classes on both systems, so only `platforms` can refuse (as

@@ -18,12 +18,13 @@
   feature.agents.gateway.enable = lib.mkDefault true;
   feature.agents.quotient.enable = lib.mkDefault true;
   feature.agents.eca.enable = lib.mkDefault true;
+  feature.agents.postal.enable = lib.mkDefault true;
   feature.ai.chatgpt.enable = lib.mkDefault true;
   feature.net.tailscale.enable = lib.mkDefault true;
   feature.services.ssh.enable = lib.mkDefault true;
   feature.files.locate.enable = lib.mkDefault true;
   feature.notes.autocommit.enable = lib.mkDefault true;
-  # satan.attrd requires it; a profile only defaults it
+  # satan.attrd and agents.postal require it; a profile only defaults it
   # (ADR-001 D4).
   feature.services.postgresql.enable = lib.mkDefault true;
 }
