@@ -96,6 +96,7 @@ test:
   bin/dev-envs-forms-test
   if [ "$(uname -s)" = Linux ]; then agents/outer-git-test; fi
   bin/room-bump-test
+  bin/pi-pin-test
   bin/upgrade-test
   bin/prewarm-agents-test
   bin/room-behind-test
@@ -290,6 +291,11 @@ workarounds-check pin="":
 update-local:
   bin/dev-checkouts ahead
   nix flake update agents emacs $(bin/dev-checkouts names)
+
+# Host and jail homes; re-packs pack installs too (bin/pi-pin). rev: HEAD.
+# pin a pi git package (postal, zmux, pi-zmx) to a pushed commit in every home
+pi-pin repo rev="":
+  bin/pi-pin {{repo}} {{rev}}
 
 # bump agents/zerostack.nix to its github default-branch HEAD; commit+push to ship
 update-zerostack:

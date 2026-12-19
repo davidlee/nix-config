@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# Behaviour tests for pi-pin. Each case builds a throwaway host home (HOME),
+# jail homes (JAIL_NIX_HOMES) and checkout root (FLAKES_DEV), so this host's
+# own never reach a case. Fakes on PATH: `pi` logs each `pi update` with its
+# agent dir (or fails, with FAKE_PI_FAIL); `npm pack` writes a tarball of one
+# file naming the spec it was given. No network: upstreams are local bare repos.
+#
+#   ./pi-pin-test
+
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+script=$here/pi-pin
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+mkdir -p "$work/bin"
+cat >"$work/bin/pi" <<'EOF'
+#!/usr/bin/env bash
+[[ $1 == update ]] || { echo "fake pi: unexpected $*" >&2; exit 9; }
+[[ -z ${FAKE_PI_FAIL:-} ]] || exit 1
+echo "$PI_CODING_AGENT_DIR $2" >>"$FAKE_PI_LOG"
+EOF
+cat >"$work/bin/npm" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1 $2" == "pack --silent" ]] || { echo "fake npm: unexpected $*" >&2; exit 9; }
+mkdir -p package && echo "$3" >package/SPEC && tar -czf pkg-1.0.0.tgz package && rm -r package
+echo pkg-1.0.0.tgz
+EOF
+chmod +x "$work/bin/pi" "$work/bin/npm"
+export PATH=$work/bin:$PATH
+
+# ---------------------------------------------------------------- harness
+
+failed=0
+
+check() { # <what> <expected> <actual>
+  if [ "$2" = "$3" ]; then
+    printf 'ok   %s\n' "$1"
+  else
+    printf 'FAIL %s\n       expected: %s\n       actual:   %s\n' "$1" "$2" "$3"
+    failed=1
+  fi
+}
+
+old=$(printf 'a%.0s' {1..40})
+
+# case <name> — empty homes and checkout root; sets $home, $jails, $dev
+case_() {
+  home=$work/$1/home jails=$work/$1/jails dev=$work/$1/dev
+  mkdir -p "$home" "$jails" "$dev"
+  export FAKE_PI_LOG=$work/$1/pi.log
+  : >"$FAKE_PI_LOG"
+}
+
+# pins <home> <package>… — a pi settings.json in <home> listing <package>s
+pins() {
+  local h=$1
+  shift
+  mkdir -p "$h/.pi/agent"
+  printf '{\n  "packages": [\n' >"$h/.pi/agent/settings.json"
+  local p sep=
+  for p in "$@"; do
+    printf '%s    "%s"' "$sep" "$p" >>"$h/.pi/agent/settings.json"
+    sep=$',\n'
+  done
+  printf '\n  ]\n}\n' >>"$h/.pi/agent/settings.json"
+}
+
+# packed <home> <repo> <sha> — a pack install of <repo> at <sha> in <home>
+packed() {
+  mkdir -p "$1/.local/lib/$2"
+  echo stale >"$1/.local/lib/$2/STALE"
+  echo "$3" >"$1/.local/lib/$2/COMMIT"
+}
+
+# pushed <repo> — a checkout of <repo> level with its upstream; sets $sha
+pushed() {
+  git init -q --bare "$work/$1.git" 2>/dev/null || true
+  rm -rf "${dev:?}/$1"
+  git clone -q "$work/$1.git" "$dev/$1" 2>/dev/null
+  git -C "$dev/$1" commit -q --allow-empty -m base
+  git -C "$dev/$1" push -q origin HEAD 2>/dev/null
+  sha=$(git -C "$dev/$1" rev-parse HEAD)
+}
+
+# pp <arg>… — run the script; leaves $out, $err and $rc
+pp() {
+  rc=0
+  HOME=$home JAIL_NIX_HOMES=$jails FLAKES_DEV=$dev CAPSULE_PROFILE_DIR=$work/none \
+    "$script" "$@" >"$work/out" 2>"$work/err" || rc=$?
+  out=$(<"$work/out") err=$(<"$work/err")
+}
+
+pin_of() { grep -o "git:github.com/davidlee/$2@[0-9a-f]*" "$1/.pi/agent/settings.json"; }
+
+# ------------------------------------------------------------------ cases
+
+case_ ok
+pushed postal
+pins "$home" "npm:pi-btw" "git:github.com/davidlee/postal@$old" "git:github.com/davidlee/zmux@$old"
+pins "$jails/agent" "git:github.com/davidlee/postal@$old"
+pins "$jails/agent-research" "git:github.com/davidlee/postal@$old"
+packed "$jails/agent" postal "$old"
+mkdir -p "$jails/bare"
+pp postal
+check 'ok: succeeds' 0 "$rc"
+check 'ok: host pin moves to HEAD' "git:github.com/davidlee/postal@$sha" "$(pin_of "$home" postal)"
+check 'ok: each jail pin moves' "git:github.com/davidlee/postal@$sha git:github.com/davidlee/postal@$sha" \
+  "$(pin_of "$jails/agent" postal) $(pin_of "$jails/agent-research" postal)"
+check 'ok: other pins untouched' "git:github.com/davidlee/zmux@$old" "$(pin_of "$home" zmux)"
+check 'ok: other packages untouched' 1 "$(grep -c '"npm:pi-btw",' "$home/.pi/agent/settings.json")"
+check 'ok: pi reconciles each home from the host' \
+  "$(printf '%s git:github.com/davidlee/postal@%s\n' "$home/.pi/agent" "$sha" "$jails/agent/.pi/agent" "$sha" "$jails/agent-research/.pi/agent" "$sha")" \
+  "$(<"$FAKE_PI_LOG")"
+check 'ok: pack install re-packed at the pin' "github:davidlee/postal#$sha" "$(<"$jails/agent/.local/lib/postal/SPEC")"
+check 'ok: pack install records the pin' "$sha" "$(<"$jails/agent/.local/lib/postal/COMMIT")"
+check 'ok: pack install replaced, not merged' absent "$([ -e "$jails/agent/.local/lib/postal/STALE" ] && echo present || echo absent)"
+check 'ok: reports each move' 4 "$(grep -c "postal ${old:0:7} -> ${sha:0:7}" <<<"$out" || true)"
+
+case_ again
+pushed postal
+pins "$home" "git:github.com/davidlee/postal@$sha"
+packed "$home" postal "$sha"
+pp postal
+check 'current: succeeds' 0 "$rc"
+check 'current: pi not run' '' "$(<"$FAKE_PI_LOG")"
+check 'current: pack install kept' present "$([ -e "$home/.local/lib/postal/STALE" ] && echo present || echo absent)"
+check 'current: says so' 2 "$(grep -c 'already at' <<<"$out" || true)"
+
+case_ rev
+pushed zmux
+first=$sha
+git -C "$dev/zmux" commit -q --allow-empty -m second
+git -C "$dev/zmux" push -q origin HEAD 2>/dev/null
+pins "$home" "git:github.com/davidlee/zmux@$old"
+pp zmux HEAD~1
+check 'rev: succeeds' 0 "$rc"
+check 'rev: pins the named revision, in full' "git:github.com/davidlee/zmux@$first" "$(pin_of "$home" zmux)"
+
+case_ ahead
+pushed postal
+git -C "$dev/postal" commit -q --allow-empty -m unpushed
+pins "$home" "git:github.com/davidlee/postal@$old"
+pp postal
+check 'ahead: refused' 1 "$rc"
+check 'ahead: says why' 1 "$(grep -c 'not on its upstream; push it first' <<<"$err" || true)"
+check 'ahead: settings untouched' "git:github.com/davidlee/postal@$old" "$(pin_of "$home" postal)"
+
+case_ lone
+git init -q "$dev/postal"
+git -C "$dev/postal" commit -q --allow-empty -m base
+pins "$home" "git:github.com/davidlee/postal@$old"
+pp postal
+check 'no upstream: refused' 1 "$rc"
+
+case_ absent
+pins "$home" "git:github.com/davidlee/pi-zmx@$old"
+pp pi-zmx
+check 'no checkout, no sha: refused' 1 "$rc"
+check 'no checkout, no sha: says why' 1 "$(grep -c 'no checkout' <<<"$err" || true)"
+full=$(printf 'b%.0s' {1..40})
+pp pi-zmx "$full"
+check 'no checkout, full sha: succeeds' 0 "$rc"
+check 'no checkout, full sha: pinned' "git:github.com/davidlee/pi-zmx@$full" "$(pin_of "$home" pi-zmx)"
+check 'no checkout, full sha: says unchecked' 1 "$(grep -c 'not checked' <<<"$err" || true)"
+
+case_ unpinned
+pushed postal
+pins "$home" "npm:pi-btw"
+pp postal
+check 'pinned nowhere: refused' 1 "$rc"
+check 'pinned nowhere: says so' 1 "$(grep -c 'no home pins postal' <<<"$err" || true)"
+
+case_ pifail
+pushed postal
+pins "$home" "git:github.com/davidlee/postal@$old"
+FAKE_PI_FAIL=1 pp postal
+check 'pi update fails: exit 1' 1 "$rc"
+check 'pi update fails: pin still moved' "git:github.com/davidlee/postal@$sha" "$(pin_of "$home" postal)"
+check 'pi update fails: says pi retries' 1 "$(grep -c 'pi reconciles it at its next start' <<<"$err" || true)"
+
+case_ usage
+pp
+check 'no repo: refused' 1 "$rc"
+check 'no repo: prints usage' 1 "$(grep -c '^usage:' <<<"$err" || true)"
+
+exit "$failed"

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Pin one of $owner's pi git packages to a commit in every pi home at once:
+# the host's (~/.pi/agent) and each persisted jail home's. pi fetches a git
+# package from its remote, so the commit must be on the checkout's upstream.
+#
+#   pi-pin <repo> [<rev>]     <rev> defaults to the checkout's HEAD
+#
+# In each home whose settings.json pins git:github.com/$owner/<repo>@<sha>,
+# it rewrites the sha, then reconciles the clone from the host with
+# `pi update` (a jail without network cannot fetch it itself). A home holding
+# a pack install of <repo> (.local/lib/<repo>/COMMIT; postal CHR-010) is
+# re-packed at the same commit.
+#
+# Homes: $HOME, and each directory in $JAIL_NIX_HOMES (default
+# ~/.local/share/jail.nix/home). The checkout is wherever `dev-checkouts path`
+# places it; with no checkout, <rev> must be a full sha, used unchecked.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+owner=davidlee
+jail_homes=${JAIL_NIX_HOMES:-$HOME/.local/share/jail.nix/home}
+
+warn() { printf 'pi-pin: %s\n' "$1" >&2; }
+
+if (($# < 1 || $# > 2)); then
+  echo "usage: pi-pin <repo> [<rev>]" >&2
+  exit 1
+fi
+repo=$1 rev=${2:-}
+source_of() { echo "git:github.com/$owner/$repo@$1"; }
+
+dir=$("$here/dev-checkouts" path "$repo")
+if [[ -e $dir/.git ]]; then
+  sha=$(git -C "$dir" rev-parse --verify "${rev:-HEAD}^{commit}")
+  if ! git -C "$dir" merge-base --is-ancestor "$sha" '@{upstream}' 2>/dev/null; then
+    warn "$repo ${sha:0:7} is not on its upstream; push it first"
+    exit 1
+  fi
+elif [[ $rev =~ ^[0-9a-f]{40}$ ]]; then
+  sha=$rev
+  warn "$repo: no checkout at $dir; ${sha:0:7} not checked against its upstream"
+else
+  warn "$repo: no checkout at $dir; give a full sha"
+  exit 1
+fi
+
+# repack <home> — replace <home>'s pack install of $repo with one at $sha.
+# A pack, not `npm install`: Node will not strip types under node_modules.
+repack() {
+  local dest=$1/.local/lib/$repo tmp tgz
+  tmp=$(mktemp -d)
+  tgz=$(cd "$tmp" && npm pack --silent "github:$owner/$repo#$sha")
+  mkdir "$tmp/pkg"
+  tar -xzf "$tmp/$tgz" -C "$tmp/pkg" --strip-components=1
+  echo "$sha" >"$tmp/pkg/COMMIT"
+  rm -rf "$dest"
+  mv "$tmp/pkg" "$dest"
+  rm -rf "$tmp"
+}
+
+found=0 failed=0
+shopt -s nullglob
+for home in "$HOME" "$jail_homes"/*/; do
+  home=${home%/}
+  agent=$home/.pi/agent settings=$home/.pi/agent/settings.json
+  if [[ -f $settings ]] && pin=$(grep -oE "git:github\.com/$owner/$repo@[0-9a-f]{40}" "$settings"); then
+    found=1
+    was=${pin##*@}
+    if [[ $was == "$sha" ]]; then
+      echo "$repo already at ${sha:0:7}: $agent"
+    else
+      sed -i "s|$pin|$(source_of "$sha")|" "$settings"
+      echo "$repo ${was:0:7} -> ${sha:0:7}: $agent"
+      if ! PI_CODING_AGENT_DIR=$agent pi update "$(source_of "$sha")" >/dev/null; then
+        warn "pi update failed in $agent; pi reconciles it at its next start"
+        failed=1
+      fi
+    fi
+  fi
+  if [[ -f $home/.local/lib/$repo/COMMIT ]]; then
+    found=1
+    was=$(<"$home/.local/lib/$repo/COMMIT")
+    if [[ $was == "$sha" ]]; then
+      echo "$repo already at ${sha:0:7}: $home/.local/lib/$repo"
+    else
+      repack "$home"
+      echo "$repo ${was:0:7} -> ${sha:0:7}: $home/.local/lib/$repo"
+    fi
+  fi
+done
+
+if ((found == 0)); then
+  warn "no home pins $repo"
+  exit 1
+fi
+exit "$failed"
