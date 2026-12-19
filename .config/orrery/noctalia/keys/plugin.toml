@@ -1,0 +1,23 @@
+# Key help for orrery's modal keymaps (orrery IDE-029), a config-side plugin:
+# orrery's shipped picker (orrery/picker) carries no keys panel (orrery
+# DEC-386). Added to noctalia as a path source:
+#   noctalia msg plugins source add orrery-config path ~/.config/orrery/noctalia
+id          = "orrery-config/keys"
+name        = "orrery key help"
+version     = "0.1.0"
+plugin_api  = 57
+author      = "orrery-config"
+description = "Key help for orrery's modes."
+
+# Key help while a modal keymap is up. Never takes the keyboard, so orrery
+# keeps handling the keys.
+[[panel]]
+id                       = "keys"
+entry                    = "keys.luau"
+width                    = 960
+height                   = "content"
+max_height               = 900
+placement                = "floating"
+position                 = "bottom_center"
+keyboard_focus           = "none"
+dismiss_on_outside_click = false

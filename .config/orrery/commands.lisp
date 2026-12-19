@@ -181,11 +181,11 @@ ended by a style it has not seen."
         (let ((variants (title-bar-styles)))
           (if on-p (second variants) (third variants))))))
 
-(defun plan-inputs (wm &optional (cell (presented-cell wm)))
+(defun plan-inputs (wm &optional (cell (presented-cell wm)) &rest more)
   "What a plan of CELL is evaluated from -- PLAN-INPUTS, with the style narrowed
-to the one CELL's context asks for. Every other value passes through as it is,
-however many there are."
-  (let ((inputs (multiple-value-list (bare-plan-inputs wm cell))))
+to the one CELL's context asks for. Every other argument and value passes
+through as it is, however many there are."
+  (let ((inputs (multiple-value-list (apply #'bare-plan-inputs wm cell more))))
     (setf (third inputs) (context-style wm cell))
     (values-list inputs)))
 

@@ -2,7 +2,7 @@
 --
 -- orrery opens it on entering a mode and closes it on leaving, with the mode
 -- as the panel context:
---   noctalia msg panel-open orrery/picker:keys '{"name":"resize-mode","doc":"…","exit":"sticky",
+--   noctalia msg panel-open orrery-config/keys:keys '{"name":"resize-mode","doc":"…","exit":"sticky",
 --     "binds":[{"keys":["Left","h"],"command":"grow-left","summary":"…"}],
 --     "cancel":["Escape","Ctrl+g"]}'
 --
