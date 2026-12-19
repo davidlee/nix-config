@@ -249,6 +249,7 @@
 
     luciole.url = "github:noctalia-dev/luciole";
     strata.url = "github:lgse/strata";
+    smolvm.url = "github:smol-machines/smolvm";
   };
 
   outputs = inputs @ {self, ...}:

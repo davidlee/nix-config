@@ -10,6 +10,7 @@ _: [
         bubblewrap
         distrobox
         distrobox-tui
+        smolvm
         #devcontainer
       ];
     };

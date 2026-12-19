@@ -1096,13 +1096,15 @@ in
         refute grep -Fq -- 'satan/durable' "$i"
       done
 
-      # node on PATH wherever pi is (malebolge-bridge, malebolge:DEC-075),
-      # and only there.
+      # node on PATH wherever pi is (malebolge-bridge, malebolge:DEC-075)
+      # or a postal launch is (postal CHR-010, postal-launch-test.nix), and
+      # only there.
       node_path='--setenv PATH [^ ]*-nodejs-24[^ /]*/bin'
-      for i in "$probe_gw" "$research_inner" "$claude_pi_inner"; do
+      for i in "$probe_gw" "$research_inner" "$claude_pi_inner" \
+        "$(gateway_inner_of ${claudeGateway}/bin/jailed-claude claude)"; do
         grep -q -- "$node_path" "$i"
       done
-      for i in "$eca_inner" "$(gateway_inner_of ${claudeGateway}/bin/jailed-claude claude)"; do
+      for i in "$eca_inner"; do
         test -f "$i" # a missing file would make the refute vacuous
         refute grep -q -- "$node_path" "$i"
       done

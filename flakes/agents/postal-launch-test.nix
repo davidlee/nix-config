@@ -162,5 +162,17 @@ in
     }
     ${lines (name: jail: "check_off ${launcher name jail}") off}
 
+    # Node: postal's adapters are node scripts, so every jail that starts a
+    # launch has node on its PATH (postal CHR-010). The shell and eca jails
+    # start none and get no node from postal.
+    node_path='--setenv PATH [^ ]*-nodejs-24[^ /]*/bin'
+    has_node() {
+      launch "$1" "$no_stub" NO_SESSION=1
+      tr '\n' ' ' < "$argv" | grep -q -- "$node_path"
+    }
+    ${lines (name: r: "has_node ${launcher name r.jail}") registering}
+    refute has_node ${launcher "shell" off.shell}
+    refute has_node ${launcher "eca" off.eca}
+
     touch "$out"
   ''

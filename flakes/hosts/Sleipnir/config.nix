@@ -11,6 +11,7 @@
   nixpkgs.overlays = with inputs.self.overlays; [
     llama-prism
     whisper-rocm
+    smolvm
   ];
 
   imports = [

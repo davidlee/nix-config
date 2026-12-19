@@ -624,6 +624,8 @@
     # pi is in the jail as the agent (makeJailedPi, whatever its `name`,
     # e.g. pi-research) or as a subagent. Derivations compare by output path.
     piInJail = agent == pi || lib.elem "pi" subagentNames;
+    # The jail registers its harness with postal (postal-launch.nix).
+    postalLaunch = hostIntegrations && postalHarness != null;
 
     gatewayJail = gatewayJailFor {
       inherit name gateway piInJail;
@@ -700,7 +702,7 @@
       ++ lib.optionals quotient (quotientRelay.options {readOnly = readOnlyLaunchDir;})
       ++ lib.optionals (quotientServer != null) (quotientInJail.options ({inherit name;} // quotientServer))
       ++ lib.optionals hostIntegrations zmxStateRelay.options
-      ++ lib.optionals (hostIntegrations && postalHarness != null)
+      ++ lib.optionals postalLaunch
       (import ./postal-launch.nix {
         inherit (jail) combinators;
         harness = postalHarness;
@@ -711,10 +713,11 @@
       ++ [
         # Each entry is prepended to PATH, so the last listed resolves first.
         (jail.combinators.add-pkg-deps (
-          # malebolge-bridge (malebolge:DEC-075) is a node script run with
-          # type stripping (node >= 23.6), wherever pi runs. First, so a
-          # caller's own node (a project's toolchain) wins.
-          lib.optional piInJail pkgs.nodejs_24
+          # malebolge-bridge (malebolge:DEC-075) and postal's adapters (postal
+          # CHR-010) are node scripts run with type stripping (node >= 23.6),
+          # wherever pi or a postal launch runs. First, so a caller's own
+          # node (a project's toolchain) wins.
+          lib.optional (piInJail || postalLaunch) pkgs.nodejs_24
           ++ extraPkgs
           ++ [agent] # allow sub-agent invocation
           ++ subagentAgents # bare binaries the subagent wrappers exec

@@ -6636,6 +6636,22 @@
     },
     "nixpkgs_94": {
       "locked": {
+        "lastModified": 1790822859,
+        "narHash": "sha256-69xHQhAeMAD2wDXO7T2pcOZIF9Sga2W+JkmY2a11Ops=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_95": {
+      "locked": {
         "lastModified": 1795761588,
         "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
         "owner": "NixOS",
@@ -6650,7 +6666,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_95": {
+    "nixpkgs_96": {
       "locked": {
         "lastModified": 1790149054,
         "narHash": "sha256-FfjXg6mAzKQBCY+7V9keGWOXG4DV2Eym/qA987lFl8A=",
@@ -6666,7 +6682,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_96": {
+    "nixpkgs_97": {
       "locked": {
         "lastModified": 1794042290,
         "narHash": "sha256-ziZn2PvCJE5JEEpqTdxXwJpPB+L3YqoCpTAMCzyaP3U=",
@@ -6682,7 +6698,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_97": {
+    "nixpkgs_98": {
       "locked": {
         "lastModified": 1790185690,
         "narHash": "sha256-xJ+X4hBtOcAFGBOe5nAMyMUeF9foJBmIOu3NjBqBycU=",
@@ -7131,6 +7147,7 @@
         "satan": "satan_2",
         "satan-attrd": "satan-attrd_2",
         "screwtape": "screwtape_2",
+        "smolvm": "smolvm",
         "stable": "stable",
         "strata": "strata",
         "treefmt-nix": "treefmt-nix_15",
@@ -7703,6 +7720,24 @@
         "type": "github"
       }
     },
+    "smolvm": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_94"
+      },
+      "locked": {
+        "lastModified": 1797632254,
+        "narHash": "sha256-vBp2QVfEQ2z1+039HPifMGecbqs65SxWw5O7GWKV95s=",
+        "owner": "smol-machines",
+        "repo": "smolvm",
+        "rev": "636b44d2d81fb1583dcff62bcebed384a7907928",
+        "type": "github"
+      },
+      "original": {
+        "owner": "smol-machines",
+        "repo": "smolvm",
+        "type": "github"
+      }
+    },
     "smut": {
       "inputs": {
         "crane": "crane_6",
@@ -7882,7 +7917,7 @@
     },
     "strata": {
       "inputs": {
-        "nixpkgs": "nixpkgs_94"
+        "nixpkgs": "nixpkgs_95"
       },
       "locked": {
         "lastModified": 1797120589,
@@ -8601,7 +8636,7 @@
     },
     "treefmt-nix_15": {
       "inputs": {
-        "nixpkgs": "nixpkgs_95"
+        "nixpkgs": "nixpkgs_96"
       },
       "locked": {
         "lastModified": 1796678579,
@@ -8849,7 +8884,7 @@
     },
     "vicinae": {
       "inputs": {
-        "nixpkgs": "nixpkgs_96",
+        "nixpkgs": "nixpkgs_97",
         "numen": "numen",
         "soulver-cpp": "soulver-cpp",
         "systems": "systems_36"
@@ -8873,7 +8908,7 @@
         "elephant": [
           "elephant"
         ],
-        "nixpkgs": "nixpkgs_97",
+        "nixpkgs": "nixpkgs_98",
         "systems": "systems_37"
       },
       "locked": {
