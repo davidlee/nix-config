@@ -10,11 +10,11 @@
       },
       "locked": {
         "dir": "flakes/agents",
-        "lastModified": 1797657662,
-        "narHash": "sha256-hmFdizvCOFNXyUtBIEdlkn1/DJ9WYERxU62nl7RA0eU=",
+        "lastModified": 1797658111,
+        "narHash": "sha256-miJ5VJQwsL+8dM3flrQ4AeTU+bZsojqqCzV9NaD908o=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "ac6ed753d490b6589478cb1eafb91a204120b045",
+        "rev": "c92a257e6ddfb49c734d0b321a92ba6983aa0ea1",
         "type": "github"
       },
       "original": {
