@@ -90,15 +90,18 @@ PRICE_MAP = json.loads(
 
 
 def price_now(model):
-    """The packaged per-token rates of `model` now: LiteLLM prices a model
-    with an off_peak_pricing block at that block's rates inside its UTC
-    windows (llm_cost_calc/utils.py, 1.106.2). Only the clock is LiteLLM's;
-    the rates are the map's."""
-    from litellm.litellm_core_utils.llm_cost_calc.utils import _is_off_peak
+    """The per-token rates LiteLLM bills `model` at now, off-peak windows
+    (per weekday, in their own timezone) included. Its rate resolver is used
+    rather than a copy of its window rules, which change between releases;
+    the packaged map is the model's price entry."""
+    from litellm.litellm_core_utils.llm_cost_calc.utils import get_billed_token_rates
+    from litellm.types.utils import Usage
 
-    price = PRICE_MAP[model]
-    off_peak = price.get("off_peak_pricing")
-    return {**price, **off_peak} if off_peak and _is_off_peak(off_peak) else price
+    rates = get_billed_token_rates(
+        model, None, Usage(prompt_tokens=1, completion_tokens=1), model_info=PRICE_MAP[model]
+    )
+    assert rates is not None, f"no packaged price for {model}"
+    return rates
 
 
 state = tempfile.TemporaryDirectory()
@@ -961,8 +964,8 @@ class SpendTest(unittest.TestCase):
         # when the clock says so
         usage, price = response.json()["usage"], price_now(model)
         response_cost = (
-            usage["prompt_tokens"] * price["input_cost_per_token"]
-            + usage["completion_tokens"] * price["output_cost_per_token"]
+            usage["prompt_tokens"] * price.input_cost_per_token
+            + usage["completion_tokens"] * price.output_cost_per_token
         )
         self.assertGreater(response_cost, 0)
         self.assertAlmostEqual(spent("spender"), response_cost, places=12)
@@ -2098,12 +2101,12 @@ class JevTest(unittest.TestCase):
                 )
                 price = price_now(JEV)
                 # a zero price would make the spend assertion vacuous
-                self.assertGreater(price["input_cost_per_token"], 0)
+                self.assertGreater(price.input_cost_per_token, 0)
                 assert_spend_rose_by(
                     alias,
                     before,
-                    SYSTEMONE_USAGE["input_tokens"] * price["input_cost_per_token"]
-                    + SYSTEMONE_USAGE["output_tokens"] * price["output_cost_per_token"],
+                    SYSTEMONE_USAGE["input_tokens"] * price.input_cost_per_token
+                    + SYSTEMONE_USAGE["output_tokens"] * price.output_cost_per_token,
                 )
 
     def test_a_jev_model_on_chat_completions_is_refused_upstream_untouched(self):
