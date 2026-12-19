@@ -240,3 +240,15 @@ a nested container's children gapped with them."
                (set-style :inner-gap 0 :nested-gap 0))
         (set-style :inner-gap *saved-inner-gap* :nested-gap nil))))
 
+
+;; Layout rule by key (Super+o, init.lisp). A run of several items is grouped
+;; under the rule (GROUP-SPAN); anything else sets the rule of the container the
+;; selection stands for: a selected container itself, else the focused window's
+;; parent (SET-RULE). Reaches ORRERY.COMMANDS::SELECTED-RUN: a gap, a promotion
+;; candidate if it proves itself.
+(defun apply-rule (rule)
+  "Group the selection's run under RULE when it spans several items, else set
+the rule of the container the selection stands for."
+  (if (rest (orrery.commands::selected-run))
+      (group-span rule)
+      (set-rule rule)))

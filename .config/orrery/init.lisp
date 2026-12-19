@@ -262,8 +262,17 @@ each with every key bound to it."
   ("Super+y" "y" toggle-wallpaper)
   ("Super+u" "u" toggle-notifications))
 
+;; Super+o, one-shot: the next key sets the layout rule of the selection's
+;; container, or groups a selected run under it (APPLY-RULE in commands.lisp).
 (defkeymap (layout-rule-mode)
-  ("m"))
+  ("space" leave-keymap)
+  ("t" (lambda () (apply-rule 'tabbed)))
+  ("h" (lambda () (apply-rule 'share-h)))
+  ("v" (lambda () (apply-rule 'share-v)))
+  ("m" (lambda () (apply-rule 'master-stack)))
+  ("o" (lambda () (apply-rule 'overlay)))
+  ("s" (lambda () (apply-rule 'run-h))) ; root-only: refused below the root
+  ("a" (lambda () (apply-rule 'accordion))))
 
 (defkeymap (layout-mode)
   ("space" leave-keymap)) ; TODO: set layouts - vhscm ..
@@ -319,6 +328,11 @@ each with every key bound to it."
 (bind "Super+Shift+g" 'toggle-gaps)
 
 (bind "Super+p" 'shape-mode)
+(bind "Super+o" 'layout-rule-mode) ; replaces the default Super+o shape-mode
+
+;; Super+w (cycle-rule) steps through *RULES*; overlay is reached by Super+o o.
+;; Also the rule a new cell's root starts with is the first, unchanged.
+(setf *rules* (remove 'overlay *rules*))
 (bind "Super+q" 'close-window)
 (bind "Super+Shift+m" 'minimise)
 (bind "Super+Alt+m" 'restore-last)
