@@ -163,15 +163,18 @@ where it is dropped, and a tile becomes a float. Super+MouseRight switches back.
 ;; JSON-OBJECT reaches into orrery.model for orrery's JSON writer, as the
 ;; picker requests could. Each change spawns a `noctalia msg`; two in quick
 ;; succession may arrive out of order (IMP-008's feed would not).
-(defparameter *key-help-modes* '(resize-mode shape-mode selection-mode shell-mode)
-  "The modes whose binds show in orrery's noctalia key-help panel.")
+(defparameter *key-help-modes* '(resize-mode shape-mode selection-mode shell-mode
+                                layout-rule-mode root-keys-mode)
+  "The modes that show a noctalia panel: their own binds, or for ROOT-KEYS-MODE
+every key at root.")
 
 ;; DEFKEYMAP takes no docstring, so the modes' docs are set here; the panel
 ;; shows them under its header.
 (setf (documentation 'resize-mode 'variable) "Grow or shrink the selection by its edges."
       (documentation 'shape-mode 'variable) "Reshape the selection's container: rotate, mirror, equalise, unwrap."
       (documentation 'selection-mode 'variable) "Extend the selection over its siblings, then group them under a rule."
-      (documentation 'shell-mode 'variable) "One shell toggle, then back to root.")
+      (documentation 'shell-mode 'variable) "One shell toggle, then back to root."
+      (documentation 'layout-rule-mode 'variable) "Set the container's layout rule, or group a selected run under it.")
 
 (defvar *key-help-shown* nil
   "The mode the key-help panel shows, or NIL when it is closed.")
@@ -179,24 +182,40 @@ where it is dropped, and a tile becomes a float. Super+MouseRight switches back.
 (defvar *mode-changing* nil
   "True inside a wrapped mode change, so the change it nests is not shown alone.")
 
-(defun key-help-summary (target)
-  "The first sentence of TARGET's documentation, on one line, or NIL."
-  (let ((doc (and (symbolp target) (documentation target 'function))))
+(defun key-help-name (target)
+  "TARGET as the panel names it, a call with its arguments; NIL for a function."
+  (multiple-value-bind (command arguments) (target-call target)
+    (unless (functionp command)
+      (format nil "~{~a~^ ~}"
+              (mapcar (lambda (part) (if (symbolp part) (string-downcase part) part))
+                      (cons command arguments))))))
+
+(defun key-help-summary (command)
+  "The first sentence of COMMAND's documentation, on one line, or NIL."
+  (let ((doc (and (symbolp command) (documentation command 'function))))
     (when doc
       (let ((line (substitute #\Space #\Newline doc)))
         (subseq line 0 (let ((end (search ". " line))) (and end (1+ end))))))))
 
 (defun key-help-binds (keymap)
   "KEYMAP's binds as JSON objects, one per target in the order first bound,
-each with every key bound to it."
-  (let ((keys (keymap-keys keymap)))
-    (flet ((target (key) (keymap-lookup keymap key)))
-      (loop for target in (remove-duplicates (mapcar #'target keys) :from-end t)
-            collect (orrery.model::json-object
-                     "keys" (map 'vector #'key-string
-                                 (remove target keys :key #'target :test-not #'eq))
-                     "command" (and (symbolp target) (string-downcase target))
-                     "summary" (key-help-summary target))))))
+each with every key bound to it. Binds that differ only in their command's
+arguments get no summary: it would be the same for each."
+  (let* ((keys (keymap-keys keymap))
+         (targets (mapcar (lambda (key) (keymap-lookup keymap key)) keys))
+         (binds (remove-duplicates targets :test #'equal :from-end t))
+         (commands (mapcar (lambda (target) (values (target-call target))) binds)))
+    (loop for bind in binds
+          for command in commands
+          collect (orrery.model::json-object
+                   "keys" (coerce (loop for key in keys
+                                        for target in targets
+                                        when (equal target bind)
+                                          collect (key-string key))
+                                  'vector)
+                   "command" (key-help-name bind)
+                   "summary" (and (= 1 (count command commands))
+                                  (key-help-summary command))))))
 
 (defun key-help-json (mode)
   "MODE, a keymap symbol, as the key-help panel's JSON."
@@ -209,18 +228,30 @@ each with every key bound to it."
       "binds" (coerce (key-help-binds keymap) 'vector)
       "cancel" (map 'vector #'key-string (and (keymap-cancel-p keymap) *cancel-keys*))))))
 
+(load (merge-pathnames "root-keys.lisp" *load-pathname*))
+
+(defun key-help-panel (mode)
+  "The noctalia panel that shows MODE's help."
+  (if (eq mode 'root-keys-mode) "orrery-config/keys:root" "orrery-config/keys:keys"))
+
+(defun noctalia-msg (&rest arguments)
+  "Send noctalia the message ARGUMENTS, strings, and wait for nothing."
+  (handler-case
+      (uiop:launch-program (list* "noctalia" "msg" arguments)
+                           :output nil :error-output nil)
+    (error (condition) (warn "orrery: noctalia msg: ~A" condition))))
+
 (defun show-key-help (seat)
   "Open, update or close the key-help panel for SEAT's mode, when it changed."
   (let ((mode (find (seat-keymap seat) *key-help-modes*)))
     (unless (eq mode *key-help-shown*)
-      (setf *key-help-shown* mode)
-      (handler-case
-          (uiop:launch-program
-           (if mode
-               (list "noctalia" "msg" "panel-open" "orrery-config/keys:keys" (key-help-json mode))
-               (list "noctalia" "msg" "panel-close" "orrery-config/keys:keys"))
-           :output nil :error-output nil)
-        (error (condition) (warn "orrery key help: ~A" condition))))))
+      (if mode
+          (noctalia-msg "panel-open" (key-help-panel mode)
+                        (if (eq mode 'root-keys-mode)
+                            (help-groups-json '*root-keymap*)
+                            (key-help-json mode)))
+          (noctalia-msg "panel-close" (key-help-panel *key-help-shown*)))
+      (setf *key-help-shown* mode))))
 
 (defun show-key-help-after (function seat &rest arguments)
   "Call FUNCTION, a mode change, on SEAT and ARGUMENTS, then show SEAT's mode."

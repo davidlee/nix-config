@@ -21,3 +21,16 @@ placement                = "floating"
 position                 = "bottom_center"
 keyboard_focus           = "none"
 dismiss_on_outside_click = false
+
+# Every key bound at root, in columns (orrery IDE-038). Super+Shift+/ opens it and
+# the next key closes it: orrery eats that key, so the panel needs no focus.
+[[panel]]
+id                       = "root"
+entry                    = "root.luau"
+width                    = 2000
+height                   = "content"
+max_height               = 1300
+placement                = "floating"
+position                 = "center"
+keyboard_focus           = "none"
+dismiss_on_outside_click = false

@@ -201,10 +201,16 @@ the rule of the container the selection stands for."
       (group-span rule)
       (set-rule rule)))
 
+;; MOVE-WINDOW takes the window before the destination, so a key cannot pass it a
+;; destination alone. Reaches ORRERY.COMMANDS::FOCUSED-WINDOW: a gap.
+(defun move-focused-window (destination)
+  "Move the focused window to the context DESTINATION, and stay here."
+  (move-window (orrery.commands::focused-window) destination))
+
 ;; Minimise a whole layer, a prototype. The layer is the tier the keyboard is
 ;; in: the base tiles or floats, the pinned floats, or the shown pad's. Bind it
-;; with an argument (IMP-019): '(minimise-tier others) keeps the focused window
-;; open, '(minimise-tier all) minimises it too. Reaches
+;; with an argument (IMP-019): '(minimise-tier :others) keeps the focused window
+;; open, '(minimise-tier :all) minimises it too. Reaches
 ;; ORRERY.COMMANDS::FOCUSED-WINDOW and FOCUSED-CELL, and
 ;; ORRERY.MODEL::FIND-BY-WIRE-NAME: promotion candidates. A
 ;; window minimised in the pinned or a pad tier is out of RESTORE-LAST's reach,

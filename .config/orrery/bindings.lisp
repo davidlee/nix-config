@@ -5,8 +5,7 @@
 ;;;; show through: a key not in this file is not bound. The modes orrery ships
 ;;;; (resize, shape, selection, split, group, the switcher) are used as shipped.
 ;;;;
-;;;; To apply an edit from SLY, load the whole file. DEFKEYMAP resets its
-;;;; keymap, so evaluating that form alone drops the keys the loops below it add.
+;;;; To apply an edit from SLY, evaluate its DEFKEYMAP form, or load the file.
 (in-package #:orrery)
 
 ;;;; Modes
@@ -30,18 +29,19 @@
 ;; container, or groups a selected run under it (APPLY-RULE in commands.lisp).
 (defkeymap (layout-rule-mode)
   ("space" leave-keymap)
-  ("t" (lambda () (apply-rule 'tabbed)))
-  ("h" (lambda () (apply-rule 'share-h)))
-  ("v" (lambda () (apply-rule 'share-v)))
-  ("m" (lambda () (apply-rule 'master-stack)))
-  ("o" (lambda () (apply-rule 'overlay)))
-  ("s" (lambda () (apply-rule 'run-h))) ; root-only: refused below the root
-  ("a" (lambda () (apply-rule 'accordion))))
+  ("t" (apply-rule tabbed))
+  ("h" (apply-rule share-h))
+  ("v" (apply-rule share-v))
+  ("m" (apply-rule master-stack))
+  ("o" (apply-rule overlay))
+  ("s" (apply-rule run-h)) ; root-only: refused below the root
+  ("a" (apply-rule accordion)))
 
 ;;;; Root
 
-(defkeymap *root-keymap*
-  ;; FOCUS. Super+Shift+arrows move: see the loop below.
+;; A string heads the rows after it in the key help, Super+Shift+/ (root-keys.lisp).
+(define-headed-keymap *root-keymap*
+  "Focus"
   ("Super+Left" focus-left)
   ("Super+Right" focus-right)
   ("Super+Up" focus-up)
@@ -61,7 +61,13 @@
   ("Super+Tab" switch-window)
   ("Super+Shift+Tab" swap-last)
 
-  ;; MODES
+  "Move"
+  ("Super+Shift+Left" (move-then-tail :left))
+  ("Super+Shift+Right" (move-then-tail :right))
+  ("Super+Shift+Up" (move-then-tail :top))
+  ("Super+Shift+Down" (move-then-tail :bottom))
+
+  "Modes"
   ("Super+s" split-mode)
   ("Super+g" group-mode)
   ("Super+slash" start-span)
@@ -71,7 +77,7 @@
   ("Super+Shift+comma" shell-mode)
   ("Super+Escape" *passthrough-keymap*)
 
-  ;; LAYOUT
+  "Layout"
   ("Super+z" promote)
   ("Super+Shift+z" demote)
   ("Super+w" cycle-rule)
@@ -80,29 +86,29 @@
   ("Super+Shift+s" strip)
   ("Super+Shift+r" cycle-column-width)
 
-  ;; WINDOW
+  "Window"
   ("Super+q" close-window)
   ("Super+f" toggle-fullscreen)
   ("Super+m" toggle-maximized)
   ("Super+Shift+m" minimise)
   ("Super+Alt+m" restore-last)
   ("Super+Alt+Shift+m" detach-minimised)
-  ("Super+Alt+n" (minimise-tier others))
-  ("Super+Alt+Shift+n" (minimise-tier all))
+  ("Super+Alt+n" (minimise-tier :others))
+  ("Super+Alt+Shift+n" (minimise-tier :all))
   ("Super+d" detach-window)
   ("Super+c" "Super+Alt+c" copy-windows)
   ("Super+v" paste-windows) ; with nothing copied, opens the window picker
 
-  ;; LAYER
+  "Layer"
   ("Super+l" toggle-floating)
   ("Super+Shift+l" "Super+Alt+l" focus-other-layer) ; Alt: easier because home row mods
   ("Super+Ctrl+l" pin)
   ;; Hide or show a tier (orrery SL-035): this context's floats, the pins, the pad.
-  ("Super+F1" toggle-show-floats)
-  ("Super+F2" toggle-show-pinned)
-  ("Super+F3" toggle-show-pad-tier)
+  ("Super+F1" (toggle-show-tier :floats))
+  ("Super+F2" (toggle-show-tier :pinned))
+  ("Super+F3" (toggle-show-tier :pad))
 
-  ;; CONTEXT. By number: see the loop below.
+  "Context"
   ("Super+Next" next-context)
   ("Super+Prior" previous-context)
   ("Super+Shift+Next" carry-to-next-context)
@@ -117,24 +123,46 @@
   ("Super+Ctrl+r" prompt-rename-context)
   ("Super+Ctrl+o" attach-orphans)
   ("Super+Ctrl+Shift+q" close-context)
+  ;; By number, as workspaces: Super+N switches, Super+Shift+N moves the
+  ;; focused window there (you stay).
+  ("Super+1" (switch-context 1))
+  ("Super+2" (switch-context 2))
+  ("Super+3" (switch-context 3))
+  ("Super+4" (switch-context 4))
+  ("Super+5" (switch-context 5))
+  ("Super+6" (switch-context 6))
+  ("Super+7" (switch-context 7))
+  ("Super+8" (switch-context 8))
+  ("Super+9" (switch-context 9))
+  ("Super+Shift+1" (move-focused-window 1))
+  ("Super+Shift+2" (move-focused-window 2))
+  ("Super+Shift+3" (move-focused-window 3))
+  ("Super+Shift+4" (move-focused-window 4))
+  ("Super+Shift+5" (move-focused-window 5))
+  ("Super+Shift+6" (move-focused-window 6))
+  ("Super+Shift+7" (move-focused-window 7))
+  ("Super+Shift+8" (move-focused-window 8))
+  ("Super+Shift+9" (move-focused-window 9))
 
-  ;; PICKERS
+  "Pickers"
   ("Super+x" pick-command)
+  ("Super+Shift+slash" root-keys-mode) ; every key here, until the next key
   ("Super+j" pick-context-panel)
   ("Super+Shift+t" pick-tree-panel)
 
-  ;; CHROME
+  "Chrome"
   ("Super+b" toggle-bar)
   ("Super+Shift+b" toggle-title-bars)
   ("Super+Ctrl+b" toggle-context-title-bars)
   ("Super+Shift+g" toggle-gaps)
 
-  ;; POINTER
+  "Pointer"
   ("Super+MouseLeft" "Super+Alt+MouseLeft" drag-under-pointer)
   ("Super+Shift+MouseLeft" drag-to-other-layer)
   ("Super+MouseRight" drag-resize)
 
-  ;; WHEEL, or a touchpad's scroll. Shift turns an up-and-down wheel sideways,
+  "Wheel"
+  ;; Or a touchpad's scroll. Shift turns an up-and-down wheel sideways,
   ;; as applications do.
   ("Super+WheelUp" previous-context)
   ("Super+WheelDown" next-context)
@@ -145,13 +173,26 @@
   ("Super+Ctrl+WheelLeft" "Super+Ctrl+Shift+WheelUp" move-left)
   ("Super+Ctrl+WheelRight" "Super+Ctrl+Shift+WheelDown" move-right)
 
-  ;; APPLICATIONS. Raise or run, and pads: see the loops below.
+  "Applications"
   ("Super+Return" start-ghostty)
   ("Super+Shift+Return" start-firefox)
   ("Ctrl+Shift+grave" toggle-quick-terminal)
   ("Super+Ctrl+Delete" rescue-terminal)
+  ;; Raise or run, as umbriel's apps.toml: cycle an app's windows in a stable
+  ;; order, or start it. A window in a hidden pad is passed over, unless the row
+  ;; ends in :show: then the pad is shown for it.
+  ("Ctrl+Alt+Shift+grave" (raise-or-run "emacs" "emacsclient -n -c"))
+  ("Ctrl+Alt+Shift+z" (raise-or-run "dev.zed.Zed" "zed"))
+  ("Super+apostrophe" (raise-or-run "com.mitchellh.ghostty" "ghostty"))
+  ("Super+Shift+apostrophe" (raise-or-run "com.mitchellh.ghostty" "ghostty" :show))
+  ("Ctrl+Alt+Shift+b" (raise-or-run "firefox-devedition" "firefox"))
+  ("Super+semicolon" (raise-or-run "kitty" "kitty"))
+  ;; TODO: pick one ...
+  ("Ctrl+Alt+Shift+e" (raise-or-run "org.kde.dolphin" "dolphin")) ;; meh-e
+  ("Super+Ctrl+Alt+Shift+e" (raise-or-run "dev.noctalia.luciole" "luciole"))
+  ("Super+e" (raise-or-run "io.github.lgse.Strata" "strata"))
 
-  ;; SHELL
+  "Shell"
   ("Super+space" toggle-vicinae)
   ("Super+Alt+space" toggle-launcher)
   ("Super+Ctrl+comma" toggle-settings)
@@ -161,7 +202,7 @@
   ("Print" screenshot-area)
   ("Ctrl+Print" screenshot)
 
-  ;; MEDIA
+  "Media"
   ("Super+backslash" toggle-audio-sink)
   ("XF86AudioRaiseVolume" raise-volume)
   ("XF86AudioLowerVolume" lower-volume)
@@ -173,61 +214,21 @@
   ("XF86MonBrightnessUp" raise-brightness)
   ("XF86MonBrightnessDown" lower-brightness)
 
-  ;; SESSION
+  "Session"
   ("Ctrl+Alt+Delete" open-session-panel)
   ("Super+Ctrl+Shift+l" lock-session)
   ("Super+Ctrl+p" toggle-display-power)
   ("Super+Ctrl+Shift+r" stop) ; *restart* intact from .worktrees/stable
 
-  ;; PADS
+  "Pads"
+  ;; Show or hide one. They are defined in init.lisp (DEFINE-APP-PAD).
+  ("Ctrl+Alt+Shift+1" (toggle-show-pad "passwords"))
+  ("Ctrl+Alt+Shift+2" (toggle-show-pad "music"))
+  ("Ctrl+Alt+Shift+3" (toggle-show-pad "signal"))
+  ("Ctrl+Alt+Shift+4" (toggle-show-pad "email"))
+  ("Ctrl+Alt+Shift+5" (toggle-show-pad "discord"))
+  ("Ctrl+Alt+Shift+6" (toggle-show-pad "notes"))
+  ("Ctrl+Alt+Shift+0" (toggle-show-pad "clock"))
+  ("Super+n" "Ctrl+Alt+Shift+n" (toggle-show-pad "free"))
   ("Super+Shift+n" "Super+Ctrl+Alt+Shift+b" ; hyper-b is easier to press
-   (lambda () (send-to-pad "free"))))
-
-;;;; Root keys whose command takes an argument. Loops over lambdas until orrery
-;;;; IMP-019 gives bindings arguments; then each becomes rows in the form above.
-
-(loop for (key side) in '(("Super+Shift+Left" :left) ("Super+Shift+Right" :right)
-                          ("Super+Shift+Up" :top) ("Super+Shift+Down" :bottom))
-      do (let ((side side))
-           (bind key (lambda () (move-then-tail side)))))
-
-;; Contexts by number, as workspaces: Super+N switches, Super+Shift+N
-;; moves the focused window there (you stay). FOCUSED-WINDOW is internal:
-;; MOVE-WINDOW takes the window before the destination, so a destination alone
-;; cannot be passed.
-(loop for n from 1 to 9
-      do (let ((n n))
-           (bind (format nil "Super+~D" n) (lambda () (switch-context n)))
-           (bind (format nil "Super+Shift+~D" n)
-                 (lambda () (move-window (orrery.commands::focused-window) n)))))
-
-;; Raise or run, as umbriel's apps.toml: cycle an app's windows in a stable
-;; order, or start it. A window in a hidden pad is passed over, unless the row
-;; ends in :show: then the pad is shown for it.
-(loop for (key app-id command pads)
-        in '(("Ctrl+Alt+Shift+grave" "emacs" "emacsclient -n -c")
-             ("Ctrl+Alt+Shift+z" "dev.zed.Zed" "zed")
-             ("Super+apostrophe" "com.mitchellh.ghostty" "ghostty")
-             ("Super+Shift+apostrophe" "com.mitchellh.ghostty" "ghostty" :show)
-             ("Ctrl+Alt+Shift+b" "firefox-devedition" "firefox")
-             ("Super+semicolon" "kitty" "kitty")
-
-             ;; TODO: pick one ...
-             ("Ctrl+Alt+Shift+e" "org.kde.dolphin" "dolphin") ;; meh-e
-             ("Super+Ctrl+Alt+Shift+e" "dev.noctalia.luciole" "luciole")
-             ("Super+e" "io.github.lgse.Strata" "strata"))
-      do (let ((app-id app-id) (command command) (pads (or pads :skip)))
-           (bind key (lambda () (raise-or-run app-id command pads)))))
-
-;; Show or hide a pad. The pads are defined in init.lisp (DEFINE-APP-PAD).
-(loop for (key pad) in '(("Ctrl+Alt+Shift+1" "passwords")
-                         ("Ctrl+Alt+Shift+2" "music")
-                         ("Ctrl+Alt+Shift+3" "signal")
-                         ("Ctrl+Alt+Shift+4" "email")
-                         ("Ctrl+Alt+Shift+5" "discord")
-                         ("Ctrl+Alt+Shift+6" "notes")
-                         ("Ctrl+Alt+Shift+0" "clock")
-                         ("Ctrl+Alt+Shift+n" "free")
-                         ("Super+n" "free"))
-      do (let ((pad pad))
-           (bind key (lambda () (toggle-show-pad pad)))))
+   (send-to-pad "free")))
