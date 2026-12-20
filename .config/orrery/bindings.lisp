@@ -6,7 +6,7 @@
 ;;;;
 ;;;; To apply an edit from SLY, evaluate its BIND-KEYS form, or load the file. A row
 ;;;; taken out stays bound until (unbind KEY) or a restart.
-(in-package #:orrery)
+(in-package #:orrery-user)
 
 ;;;; Modes
 

@@ -1,6 +1,4 @@
-;; maybe we should define our own namespace but
-;; let's not stand on ceremony
-(in-package :orrery)
+(in-package #:orrery-user)
 
 ;;;; Float shadow, by eye (orrery IMP-119, SL-023 step 1), a prototype. The
 ;;;; style's :float-shadow is (offsets colour): one positive integer per layer,

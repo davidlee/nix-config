@@ -6,7 +6,13 @@
 (unless (find-package "ORRERY")
   (handler-bind ((sb-kernel:redefinition-warning #'muffle-warning))
     (asdf:load-system "orrery")))
-(in-package #:orrery) ; TODO: probably something else
+
+;; The config's own package: orrery's exported names, and whatever is defined
+;; here. A name orrery does not export is written with its package, so each one
+;; shows as a gap (orrery CHR-030).
+(defpackage #:orrery-user
+  (:use #:cl #:orrery))
+(in-package #:orrery-user)
 
 ;; Load the default binds to reset the keymap to them at the REPL. Off: the
 ;; system has already loaded this file, and a hardcoded checkout can be a
@@ -116,7 +122,7 @@ BOX."
   `(define-pad ,name :command ,command :box ,box
      :match (let ((app-ids ',(uiop:ensure-list app-ids)))
               (lambda (window)
-                (member (window-app-id window) app-ids :test #'string-equal)))))
+                (member (orrery.wm:window-app-id window) app-ids :test #'string-equal)))))
 
 (define-app-pad "music" "spotify" "spotify" '(1/8 1/8 3/4 3/4))
 (define-app-pad "passwords" ("1password" "com.onepassword.OnePassword") "1password"

@@ -1,4 +1,4 @@
-(in-package #:orrery)
+(in-package #:orrery-user)
 
 ;;;; Introspection, from SLY: (show-tree) for the current context, (show-tree 5)
 ;;;; for the fifth. Prints the server's own tree query (SPEC-001), so
@@ -22,13 +22,13 @@
 (defun include-keymap (from into)
   "Add every binding of the keymap variable FROM to the keymap variable INTO.
 INTO keeps its options; where both bind a key, FROM's binding wins."
-  (dolist (key (keymap-keys (symbol-value from)))
-    (bind key (keymap-lookup (symbol-value from) key) :keymap into)))
+  (dolist (key (orrery.model:keymap-keys (symbol-value from)))
+    (bind key (orrery.model:keymap-lookup (symbol-value from) key) :keymap into)))
 
 (defun bind-arrows (prefixes family &key (keymap '*root-keymap*))
   "Bind each arrow, after each of PREFIXES, to FAMILY's command for that side:
 \"split\" gives split-left, split-down, split-up and split-right."
   (dolist (side '("Left" "Down" "Up" "Right"))
     (bind (mapcar (lambda (prefix) (concatenate 'string prefix side)) prefixes)
-          (intern (format nil "~:@(~a-~a~)" family side) '#:orrery)
+          (intern (format nil "~:@(~a-~a~)" family side) '#:orrery-user)
           :keymap keymap)))
