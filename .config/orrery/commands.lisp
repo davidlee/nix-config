@@ -2,11 +2,6 @@
 ;; let's not stand on ceremony
 (in-package :orrery)
 
-(defcommand test-command ()
-  "this is a test"
-  (print "testing"))
-
-
 (defcommand toggle-share ()
   "The container the selection stands for: side by side, or stacked."
   (let ((*rules* '(share-h share-v)))
@@ -23,52 +18,6 @@
   "Make the current cell's root a strip of columns a third of the screen wide."
   (set-rule 'run-h :root)
   (edit-tree (presented-cell) (lambda (tree) (tree-set-param tree :root :width 1/3))))
-
-;; Cycling a strip's column width (IMP-018's idea, where the width is one param).
-;; run-h reads :width from the root's run-h entry and every column reads that
-;; same number, so this steps one value rather than a weight per child.
-(defparameter *strip-widths* '(1/5 1/4 1/3 1/2 2/3)
-  "The widths STRIP-WIDTH-CYCLE steps a strip's columns through, as a share of
-the cell, in order.")
-
-(defun next-width (current widths)
-  "The width after CURRENT in WIDTHS, the first after the last; the first when
-CURRENT is not one of them."
-  (or (second (member current widths)) (first widths)))
-
-;; Through call-in-wm so it is safe from SLY as well as from a key: a tree write
-;; belongs to the WM thread (orrery ADR-002).
-(defcommand strip-width-cycle ()
-  "Step the current cell's strip columns to the next width in *STRIP-WIDTHS*.
-A root that is not a strip is left alone."
-  (call-in-wm
-   (lambda ()
-     (let* ((cell (presented-cell))
-            (root (tree-container-of (cell-tree cell) :root)))
-       (when (and (container-p root) (eq 'run-h (container-rule root)))
-         (let ((width (next-width (getf (rule-params root) :width 1/2)
-                                  *strip-widths*)))
-           (edit-tree cell
-                      (lambda (tree) (tree-set-param tree :root :width width)))))))))
-
-;;;; Accordion (orrery IDE-021, promoted by SL-024): the container's focused
-;;;; child fills it while its siblings fold to strips — those before it above,
-;;;; those after it below, so child order reads top to bottom (xmonad's
-;;;; concertina, not i3's stacking). The rule is orrery's own now, ORRERY:ACCORDION,
-;;;; with its traits and its strip chrome; the parameters are unchanged:
-;;;;   :strip-height 28   how tall a strip is, in pixels
-;;;;   :fold :hide       leave each strip's band empty instead of the window
-
-;; Both go through call-in-wm so they are safe from SLY as well as from a key:
-;; a rule write is a tree write, and the WM thread owns the tree (ADR-002).
-(defcommand fold ()
-  "Fold the container the selection stands for into a concertina. Cycle the
-container's rule (Super+w) to leave it."
-  (call-in-wm (lambda () (set-rule 'accordion))))
-
-(defcommand fold-root ()
-  "Fold the current cell's root into a concertina."
-  (call-in-wm (lambda () (set-rule 'accordion :root))))
 
 ;;;; Float shadow, by eye (orrery IMP-119, SL-023 step 1), a prototype. The
 ;;;; style's :float-shadow is (offsets colour): one positive integer per layer,
@@ -192,8 +141,7 @@ through as it is, however many there are."
 ;;;; Two keys, and neither needs a (refresh): a command runs in a manage
 ;;;; sequence before that sequence arranges, and SET-STYLE says it arranges in
 ;;;; the sequence carrying it.
-;;;; The binds sit here, not with the others below, so this prototype lifts out
-;;;; whole.
+;;;; The binds are in bindings.lisp.
 
 (defcommand toggle-title-bars ()
   "Give every window a title, or take them all away. A context pinned or named
@@ -241,7 +189,7 @@ a nested container's children gapped with them."
         (set-style :inner-gap *saved-inner-gap* :nested-gap nil))))
 
 
-;; Layout rule by key (Super+o, init.lisp). A run of several items is grouped
+;; Layout rule by key (Super+o, bindings.lisp). A run of several items is grouped
 ;; under the rule (GROUP-SPAN); anything else sets the rule of the container the
 ;; selection stands for: a selected container itself, else the focused window's
 ;; parent (SET-RULE). Reaches ORRERY.COMMANDS::SELECTED-RUN: a gap, a promotion
@@ -252,3 +200,34 @@ the rule of the container the selection stands for."
   (if (rest (orrery.commands::selected-run))
       (group-span rule)
       (set-rule rule)))
+
+;; Minimise a whole layer, a prototype. The layer is the tier the keyboard is
+;; in: the base tiles or floats, the pinned floats, or the shown pad's. Bind it
+;; with an argument (IMP-019): '(minimise-tier others) keeps the focused window
+;; open, '(minimise-tier all) minimises it too. Reaches
+;; ORRERY.COMMANDS::FOCUSED-WINDOW and FOCUSED-CELL, and
+;; ORRERY.MODEL::FIND-BY-WIRE-NAME: promotion candidates. A
+;; window minimised in the pinned or a pad tier is out of RESTORE-LAST's reach,
+;; which reads the current context's cell only: a gap.
+(defparameter *minimise-scopes* '(:others :all)
+  "What MINIMISE-TIER takes: every window of the layer but the focused one, or
+every window.")
+
+(define-parameter-type minimise-scope
+  :parse (lambda (value) (orrery.model::find-by-wire-name value *minimise-scopes*)))
+
+(defun focused-tier ()
+  "The tier of the focused cell that holds the focused window, or NIL."
+  (let ((window (orrery.commands::focused-window))
+        (cell (orrery.commands::focused-cell)))
+    (find-if (lambda (tier) (tier-focus tier window cell))
+             (cell-tiers *wm* cell :plans nil))))
+
+(defcommand minimise-tier ((scope minimise-scope))
+  "Minimise the windows of the layer the keyboard is in: tiles, floats, pinned
+or the shown pad. SCOPE others keeps the focused window open; all minimises it
+too, and the keyboard falls to the next open window."
+  (alexandria:when-let ((tier (focused-tier)))
+    (let ((keep (and (eq scope :others) (orrery.commands::focused-window))))
+      (dolist (window (remove keep (tier-windows tier)))
+        (minimise-item *wm* (tier-cell tier) window)))))

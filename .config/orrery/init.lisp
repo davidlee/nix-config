@@ -72,13 +72,11 @@
 
 (setf *double-click-interval* 220) ; ms: a double-click on a title (default 300)
 
-;;;; Personal keys, ported from ~/.config/umbriel/keybinds. The default keymap
-;;;; already has the media, brightness, lock, display power and screenshot
-;;;; keys (orrery IMP-070).
+;;;; Shell commands, ported from ~/.config/umbriel/keybinds. Their keys, like
+;;;; every key binding, are in bindings.lisp.
 
 (define-shell-commands
   (start-ghostty "ghostty" "Start a terminal, ghostty.")
-  (start-kitty "kitty" "Start a terminal, kitty.")
   (start-firefox "firefox" "Start a browser, firefox.")
   (toggle-vicinae "vicinae toggle" "Show vicinae's launcher, or hide it.")
   (toggle-launcher "noctalia msg panel-toggle launcher" "Toggle noctalia's launcher.")
@@ -98,30 +96,10 @@
                  "Capture a region and annotate it in satty.")
   (annotate-screen "~/.config/umbriel/scripts/screenshot screen"
                    "Capture the screen and annotate it in satty.")
-  (show-clock "ghostty --title=CLOCK -e clock-rs --fmt \"%d %b\" -c \"#ff7700\""
-              "Open a clock window.")
   (toggle-quick-terminal "ghostty +toggle-quick-terminal"
                          "Toggle ghostty's quick terminal.")
   (rescue-terminal "systemd-run --user --scope --slice=session.slice --quiet kitty --class emergency-htop -o initial_window_width=120c -o initial_window_height=40c -e htop"
-                   "htop in session.slice, which oom.nix protects from app.slice hogs.")
-  ;; Pickers over orrery's control socket (orrery SL-011).
-  (pick-context "orrery contexts | noctalia dmenu | orrery switch-context -"
-                "Pick a context in noctalia and switch to it.")
-  (pick-window "orrery windows | noctalia dmenu | orrery attach-window -"
-               "Pick a window in noctalia and attach it to the current context.")
-  ;; The tree on demand (orrery IDE-009), a prototype: `$ orrery tree`'s own
-  ;; lines, shown as they are. A window line already carries its `@id` in the
-  ;; text, so there is no tab: noctalia shows a line's subtitle only when the
-  ;; line has one (launcher_panel.cpp:380), and one line a row reads as text.
-  ;; FOCUS-WINDOW takes a designator only, so the id comes back out of the
-  ;; picked line: `@` and everything up to the next space, last one in the line
-  ;; (ids are nanoids, `src/model/ids.lisp`, so no numeric pattern fits, and a
-  ;; title may hold an `@` of its own before the id). A picked container line
-  ;; has no id, and the context line's is the context's, so nothing focuses.
-  ;; Escape closes it.
-  (pick-tree
-   "orrery --json tree | jq -r '.[].text' | noctalia dmenu | grep -o '@[^ ]*' | tail -1 | xargs -r orrery focus-window"
-   "Show the current context's tree in noctalia; pick a window to focus it."))
+                   "htop in session.slice, which oom.nix protects from app.slice hogs."))
 
 ;; Pickers in orrery's noctalia plugin, `orrery/picker`, shipped in orrery's
 ;; contrib/noctalia (orrery SL-042). noctalia's `orrery` source points at the
@@ -175,8 +153,6 @@ empty the clipboard. With nothing copied, pick a window in the panel instead."
 where it is dropped, and a tile becomes a float. Super+MouseRight switches back."
   (when (drag-under-pointer)
     (drag-resize)))
-
-(bind "Super+Shift+MouseLeft" 'drag-to-other-layer)
 
 ;; Key help for modes (orrery IDE-029), a prototype. While a mode in
 ;; *KEY-HELP-MODES* is up, the panel of ./noctalia/keys (`orrery-config/keys`)
@@ -258,138 +234,9 @@ each with every key bound to it."
   (sb-int:unencapsulate name 'key-help)
   (sb-int:encapsulate name 'key-help 'show-key-help-after))
 
-
-;; stuff the shell provides
-(defkeymap (shell-mode)
-  ("space" leave-keymap)
-  ("Super+l" toggle-control-center)
-  ("Super+Shift+u" "Shift+u" toggle-dnd)
-  ("Super+c" "c" toggle-clipboard)
-  ("Super+Ctrl+m" "Ctrl+m" "m" reset-mic-volume)
-  ("Super+backslash" "backslash" toggle-audio-sink)
-  ("Super+b" "b" toggle-bar)
-  ("Super+comma" "comma" toggle-settings)
-  ("Super+Alt+l" "l" lock-session)
-  ("Super+Ctrl+p" "p" toggle-display-power)
-  ("Super+y" "y" toggle-wallpaper)
-  ("Super+u" "u" toggle-notifications))
-
-;; Super+o, one-shot: the next key sets the layout rule of the selection's
-;; container, or groups a selected run under it (APPLY-RULE in commands.lisp).
-(defkeymap (layout-rule-mode)
-  ("space" leave-keymap)
-  ("t" (lambda () (apply-rule 'tabbed)))
-  ("h" (lambda () (apply-rule 'share-h)))
-  ("v" (lambda () (apply-rule 'share-v)))
-  ("m" (lambda () (apply-rule 'master-stack)))
-  ("o" (lambda () (apply-rule 'overlay)))
-  ("s" (lambda () (apply-rule 'run-h))) ; root-only: refused below the root
-  ("a" (lambda () (apply-rule 'accordion))))
-
-(defkeymap (layout-mode)
-  ("space" leave-keymap)) ; TODO: set layouts - vhscm ..
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; KEY BINDINGS
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; (bind "Super+Control+Shift+e" 'exit-session)
-(bind "Ctrl+Alt+Delete" 'open-session-panel)
-(bind "Ctrl+Shift+grave" 'toggle-quick-terminal)
-
-(bind "Super+Ctrl+Delete" 'rescue-terminal)
-(bind "Super+Return" 'start-ghostty)
-(bind "Super+Shift+Return" 'start-firefox)
-(bind "Super+space" 'toggle-vicinae)
-(bind "Super+Alt+space" 'toggle-launcher)
-(bind "Super+Ctrl+comma" 'toggle-settings)
-;; Super+Home and Super+End are focus-previous and focus-next already, in the
-;; default keymap this file loads.
-
-(bind "F9" 'toggle-dictation) ; TODO check if this still works, doubt it ..
-(bind "F10" 'annotate-area)
-(bind "Ctrl+F10" 'annotate-screen)
-
-(bind "Super+backslash" 'toggle-audio-sink)
-
-(bind "Super+Shift+b" 'toggle-title-bars)
-(bind "Super+Ctrl+b" 'toggle-context-title-bars)
-
-(bind "Super+l" 'toggle-floating)
-;; a mode's keys are not looked up in the root keymap
-(bind "Super+l" 'toggle-floating :keymap 'selection-mode)
-(bind "Super+l" 'toggle-floating :keymap 'shape-mode)
-(bind "Super+Shift+l" 'focus-other-layer)
-(bind "Super+Ctrl+l" 'pin)
-
-;; Hide or show a tier (orrery SL-035): this context's floats, the pins, the pad.t
-(bind "Super+F1" 'toggle-show-floats)
-(bind "Super+F2" 'toggle-show-pinned)
-(bind "Super+F3" 'toggle-show-pad-tier)
-
-(bind "Super+c" 'copy-windows)
-(bind "Super+Alt+c" 'copy-windows)
-(bind "Super+v" 'paste-windows) ; was pick-window-panel, which it falls back to
-
-(bind "Super+Shift+r" 'cycle-column-width)
-(bind "Super+Shift+t" 'pick-tree-panel)
-(bind "Super+Ctrl+Shift+r" 'stop) ;; *restart* intact from .worktrees/stable
-(bind "Super+j" 'pick-context-panel)
-(bind "Super+t" 'toggle-share) ; Move into layout submap
-(bind "Super+Shift+s" 'strip)
-(bind "Super+Shift+g" 'toggle-gaps)
-
-(bind "Super+p" 'shape-mode)
-(bind "Super+o" 'layout-rule-mode) ; replaces the default Super+o shape-mode
-
 ;; Super+w (cycle-rule) steps through *RULES*; overlay is reached by Super+o o.
 ;; Also the rule a new cell's root starts with is the first, unchanged.
 (setf *rules* (remove 'overlay *rules*))
-(bind "Super+q" 'close-window)
-(bind "Super+Shift+m" 'minimise)
-(bind "Super+Alt+m" 'restore-last)
-(bind "Super+Alt+Shift+m" 'detach-minimised)
-
-;; (bind "Super+k" 'start-kitty);
-
-(bind "Super+Shift+comma" 'shell-mode)
-
-;; REDEFINE KEYMAP - stop leakage from defaults
-;;(defkeymap *root-keymap*)
-
-;; Lambdas until orrery IMP-019.
-(loop for (key side) in '(("Super+Shift+Left" :left) ("Super+Shift+Right" :right)
-                          ("Super+Shift+Up" :top) ("Super+Shift+Down" :bottom))
-      do (let ((side side))
-           (bind key (lambda () (move-then-tail side)))))
-
-;; Contexts by number, as workspaces: Super+N switches, Super+Shift+N
-;; moves the focused window there (you stay). Lambdas until orrery IMP-019
-;; gives bindings arguments. FOCUSED-WINDOW is internal: MOVE-WINDOW takes the
-;; window before the destination, so a destination alone cannot be passed.
-(loop for n from 1 to 9
-      do (let ((n n))
-           (bind (format nil "Super+~D" n) (lambda () (switch-context n)))
-           (bind (format nil "Super+Shift+~D" n)
-                 (lambda () (move-window (orrery.commands::focused-window) n)))))
-
-;; Raise or run, as umbriel's apps.toml: cycle an app's windows in a stable
-;; order, or start it. A window in a hidden pad is passed over, unless the row
-;; ends in :show: then the pad is shown for it. Lambdas until orrery IMP-019.
-(loop for (key app-id command pads)
-        in '(("Ctrl+Alt+Shift+grave" "emacs" "emacsclient -n -c")
-             ("Ctrl+Alt+Shift+z" "dev.zed.Zed" "zed")
-             ("Super+apostrophe" "com.mitchellh.ghostty" "ghostty")
-             ("Super+Shift+apostrophe" "com.mitchellh.ghostty" "ghostty" :show)
-             ("Ctrl+Alt+Shift+b" "firefox-devedition" "firefox")
-             ("Super+semicolon" "kitty" "kitty")
-
-             ;; TODO: pick one ...
-             ("Ctrl+Alt+Shift+e" "org.kde.dolphin" "dolphin") ;; meh-e
-             ("Super+Ctrl+Alt+Shift+e" "dev.noctalia.luciole" "luciole")
-             ("Super+e" "io.github.lgse.Strata" "strata"))
-      do (let ((app-id app-id) (command command) (pads (or pads :skip)))
-           (bind key (lambda () (raise-or-run app-id command pads)))))
 
 ;; Per-application scratchpads (orrery SL-030). A pad is a hidden context
 ;; holding one app's window, floated at BOX: (x y width height) as fractions
@@ -421,21 +268,9 @@ BOX."
 ;; "free" has no definition: it launches nothing and claims nothing, and holds
 ;; whatever (send-to-pad "free") puts there.
 
-;; Lambdas until orrery IMP-019.
-(loop for (key pad) in '(("Ctrl+Alt+Shift+1" "passwords")
-                         ("Ctrl+Alt+Shift+2" "music")
-                         ("Ctrl+Alt+Shift+3" "signal")
-                         ("Ctrl+Alt+Shift+4" "email")
-                         ("Ctrl+Alt+Shift+5" "discord")
-                         ("Ctrl+Alt+Shift+6" "notes")
-                         ("Ctrl+Alt+Shift+0" "clock")
-                         ("Ctrl+Alt+Shift+n" "free")
-                         ("Super+n" "free")
-                         )
-      do (let ((pad pad))
-           (bind key (lambda () (toggle-show-pad pad)))))
-(bind "Super+Ctrl+Alt+Shift+b" (lambda () (send-to-pad "free"))) ;; hyper-b is easier to press
-(bind "Super+Shift+n" (lambda () (send-to-pad "free"))) ;; hyper-b is easier to press
+;;;; Key bindings: every one of them, root and modes. After the commands above,
+;;;; since a target that names nothing yet warns.
+(load (merge-pathnames "bindings.lisp" *load-pathname*))
 
 (defparameter *services*
   '("noctalia"
