@@ -23,6 +23,7 @@
 
 (load (merge-pathnames "extend.lisp" *load-pathname*))
 (load (merge-pathnames "commands.lisp" *load-pathname*))
+(load (merge-pathnames "columns.lisp" *load-pathname*)) ; strip columns, a prototype (IMP-162)
 
 ;;;; Style: chrome sizes, colours and fonts (orrery DEC-036). These are
 ;;;; orrery's shipped values (ORRERY.WM:DEFAULT-STYLE), written out so they can
