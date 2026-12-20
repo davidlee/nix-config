@@ -41,7 +41,7 @@
  :inner-border '(:width 1 :focused "#555544" :unfocused "#343434")
  :outer-border '(:width 3 :reserved-p nil :focused "#282828" :unfocused "#282828")
  :container-border 1   ; leave out for none
- :embed-border '("#83a598" "#458588") ; that line around an embed: (focused unfocused)
+ :embed-border '(:width 3 :focused "#83a598" :unfocused "#458588") ; an embed's frame and name bar
 
  ;; ^ the border around each window, innermost first. FOCUSED is the focused
  ;;   window's colour, UNFOCUSED every other one's; with no ring width or no
@@ -64,6 +64,9 @@
                                         ;   window's inner border
  :selection-width 3
  :selection-colour "#00bbff"
+
+ :split-width 20
+ :split-colour "#8ec07cdd"
 
  :font-family "ZedMono Nerd Font Mono Extd"
  :font-size 18
