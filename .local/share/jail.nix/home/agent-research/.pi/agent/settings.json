@@ -1,0 +1,9 @@
+{
+  "lastChangelogVersion": "1.10.0",
+  "packages": [
+    "git:github.com/davidlee/postal@3d4e8a9cfcf5ca1f8fdc9feb825a0cbbcc0dc54d"
+  ],
+  "defaultProvider": "llm-gateway",
+  "defaultModel": "deepseek-flash",
+  "defaultThinkingLevel": "high"
+}
