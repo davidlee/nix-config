@@ -166,6 +166,18 @@ empty the clipboard. With nothing copied, pick a window in the panel instead."
                (focus-window (first windows)))
         (pick-window-panel))))
 
+;; Drag to the other destination, a prototype (orrery SL-040): the drag starts
+;; with Super+MouseRight's mid-drag flip already made. Super+Shift+MouseLeft is to
+;; it as Super+Alt+MouseLeft is to a swap. Shift held during any drag would need
+;; a change in orrery.
+(defcommand drag-to-other-layer ()
+  "Drag the window under the pointer to the other layer: a whole float is placed
+where it is dropped, and a tile becomes a float. Super+MouseRight switches back."
+  (when (drag-under-pointer)
+    (drag-resize)))
+
+(bind "Super+Shift+MouseLeft" 'drag-to-other-layer)
+
 ;; Key help for modes (orrery IDE-029), a prototype. While a mode in
 ;; *KEY-HELP-MODES* is up, the panel of ./noctalia/keys (`orrery-config/keys`)
 ;; lists its binds: the keys, the command, and the command's first doc line. The
@@ -344,11 +356,6 @@ each with every key bound to it."
 
 ;; REDEFINE KEYMAP - stop leakage from defaults
 ;;(defkeymap *root-keymap*)
-
-
-
-
-
 
 ;; Lambdas until orrery IMP-019.
 (loop for (key side) in '(("Super+Shift+Left" :left) ("Super+Shift+Right" :right)
