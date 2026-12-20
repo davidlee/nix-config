@@ -31,15 +31,16 @@ lib: {
 }: let
   inherit (lib) concatMap concatStringsSep filter mkEnableOption mkOption types;
 
-  records = concatMap (area:
-    map (f: {
-      area = area.name;
-      inherit (f) name;
-      path = "${area.name}.${f.name}";
-      descriptor = f;
-    })
-    area.value)
-  tree;
+  records =
+    concatMap (area:
+      map (f: {
+        area = area.name;
+        inherit (f) name;
+        path = "${area.name}.${f.name}";
+        descriptor = f;
+      })
+      area.value)
+    tree;
 
   # What this host's evaluations can take: a module for one of its classes
   # (ADR-005 D6), and its system among the record's platforms (DEC-030).
@@ -72,24 +73,25 @@ lib: {
   checks = {config, ...}: let
     enabled = path: lib.getAttrFromPath (lib.splitString "." path ++ ["enable"]) config.feature;
   in {
-    assertions = concatMap (r:
-      lib.optionals (enabled r.path) (
-        map (p: {
-          assertion = enabled p;
-          message = "feature.${r.path} requires feature.${p}, which is not selected";
-        }) (r.descriptor.requires or [])
-        ++ [
-          {
-            assertion = landsHere r;
-            message = "feature.${r.path} is selected but has no module for this host's evaluations (${concatStringsSep ", " classes})";
-          }
-          {
-            assertion = supportsHere r;
-            message = "feature.${r.path} is selected but does not support ${system} (platforms: ${concatStringsSep ", " (r.descriptor.platforms or [])})";
-          }
-        ]
-      ))
-    records;
+    assertions =
+      concatMap (r:
+        lib.optionals (enabled r.path) (
+          map (p: {
+            assertion = enabled p;
+            message = "feature.${r.path} requires feature.${p}, which is not selected";
+          }) (r.descriptor.requires or [])
+          ++ [
+            {
+              assertion = landsHere r;
+              message = "feature.${r.path} is selected but has no module for this host's evaluations (${concatStringsSep ", " classes})";
+            }
+            {
+              assertion = supportsHere r;
+              message = "feature.${r.path} is selected but does not support ${system} (platforms: ${concatStringsSep ", " (r.descriptor.platforms or [])})";
+            }
+          ]
+        ))
+      records;
   };
 
   outer = lib.evalModules {modules = [options checks] ++ modules;};
@@ -105,21 +107,21 @@ lib: {
   # alone.
   strings = xs: lib.isList xs && lib.all lib.isString xs;
   badShapes = lib.concatLists (lib.imap1 (j: area:
-    if !(lib.isAttrs area && lib.isString (area.name or null) && lib.isList (area.value or null))
-    then ["area #${toString j} is not { name = <string>; value = [ feature … ]; }"]
-    else
-      lib.concatLists (lib.imap1 (i: f:
-        if builtins.isPath f
-        then ["feature #${toString i} in area ${area.name} is a path; list a feature's own file as (import ./${area.name}/<name>.nix)"]
-        else if !lib.isAttrs f
-        then ["feature #${toString i} in area ${area.name} is not a record"]
-        else if !lib.isString (f.name or null)
-        then ["feature #${toString i} in area ${area.name} has no string name"]
-        else
-          lib.optional (!strings (f.requires or [])) "feature ${area.name}.${f.name}: requires is not a list of strings"
-          ++ lib.optional (!strings (f.platforms or [])) "feature ${area.name}.${f.name}: platforms is not a list of strings")
-      area.value))
-  tree);
+      if !(lib.isAttrs area && lib.isString (area.name or null) && lib.isList (area.value or null))
+      then ["area #${toString j} is not { name = <string>; value = [ feature … ]; }"]
+      else
+        lib.concatLists (lib.imap1 (i: f:
+            if builtins.isPath f
+            then ["feature #${toString i} in area ${area.name} is a path; list a feature's own file as (import ./${area.name}/<name>.nix)"]
+            else if !lib.isAttrs f
+            then ["feature #${toString i} in area ${area.name} is not a record"]
+            else if !lib.isString (f.name or null)
+            then ["feature #${toString i} in area ${area.name} has no string name"]
+            else
+              lib.optional (!strings (f.requires or [])) "feature ${area.name}.${f.name}: requires is not a list of strings"
+              ++ lib.optional (!strings (f.platforms or [])) "feature ${area.name}.${f.name}: platforms is not a list of strings")
+          area.value))
+    tree);
   areas = map (a: a.name) tree;
   paths = map (r: r.path) records;
   duplicates = xs: lib.unique (filter (x: lib.count (y: y == x) xs > 1) xs);

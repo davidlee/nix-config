@@ -59,7 +59,6 @@ in [
             lazygit
             ouch
             piper
-            restore
             smart-enter
             smart-filter
             toggle-pane

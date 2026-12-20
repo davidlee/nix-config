@@ -28,9 +28,9 @@ in
     gitDir,
     parent,
   }:
-  # The gitfile is bwrap's, by --ro-bind-data, not a store file: git refuses a
-  # gitfile it does not own ("dubious ownership"), and in a jail the store's
-  # owner is nobody. The bind is a mount boundary, hence the discovery flag.
+    # The gitfile is bwrap's, by --ro-bind-data, not a store file: git refuses a
+    # gitfile it does not own ("dubious ownership"), and in a jail the store's
+    # owner is nobody. The bind is a mount boundary, hence the discovery flag.
     c.add-runtime ''
       if [ "''${PWD%/*}" = "$HOME" ]; then
         exec {outer_gitfile}<<<'gitdir: ${gitDir}'

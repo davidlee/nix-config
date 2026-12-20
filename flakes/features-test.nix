@@ -191,12 +191,9 @@ in
           classes = ["nixos"];
           modules = [(on "a.ok")];
         };
-        inherit
-          (lib.evalModules {
-            modules = r.modules.nixos ++ [{options.marker = lib.mkOption {type = lib.types.bool;};}];
-          })
-          config
-          ;
+        inherit (lib.evalModules {
+          modules = r.modules.nixos ++ [{options.marker = lib.mkOption {type = lib.types.bool;};}];
+        }) config;
       in
         removeAttrs config ["_module"];
       expected = {marker = true;};

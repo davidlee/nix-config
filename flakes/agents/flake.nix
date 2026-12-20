@@ -87,15 +87,11 @@
         };
         # hcom-env and hcom-run: the behaviour tests, against the packaged
         # scripts (hcom-run built with a fake hcom).
-        inherit
-          (import ./hcom-tools-test.nix {
-            inherit pkgs;
-            inherit (zmux.packages.${system}) zmx-new;
-            inherit (packages) hcom-env;
-          })
-          hcom-env
-          hcom-run
-          ;
+        inherit (import ./hcom-tools-test.nix {
+          inherit pkgs;
+          inherit (zmux.packages.${system}) zmx-new;
+          inherit (packages) hcom-env;
+        }) hcom-env hcom-run;
         # pi-zmx loads in every jail, and only conforms through the wrapper.
         jail-zmx-is-wrapper = let
           base = pkgs.buildEnv {
