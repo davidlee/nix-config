@@ -78,7 +78,11 @@
  :font-size 18
 
  :float-offset '(16 16)       ; where a new float lands, from its predecessor
- :float-margin 32)            ; how much of a clamped float stays on screen
+ :float-margin 32             ; how much of a clamped float stays on screen
+
+ :strip-centre :on-overflow   ; a strip's focused column: :never, :always, or when
+                              ;   it and the column focus came from don't fit
+ :strip-centre-fitting t)     ; centre a strip narrower than the screen
 
 (setf *double-click-interval* 220) ; ms: a double-click on a title (default 300)
 
@@ -113,25 +117,21 @@
 ;; it. A window opened before its pad existed is not claimed: focus it and
 ;; run (send-to-pad "music") from the REPL.
 ;; An app id's case varies with the toolkit and with Wayland or XWayland, so
-;; an app pad matches its app ids ignoring case. BOX left out (or NIL) means
-;; *DEFAULT-PAD-BOX*.
-(defmacro define-app-pad (name app-ids command &optional box)
-  "Define the pad NAME for the application COMMAND launches: it claims a window
-whose app id is one of APP-IDS (a string or a list), case ignored, floated at
-BOX."
-  `(define-pad ,name :command ,command :box ,box
-     :match (let ((app-ids ',(uiop:ensure-list app-ids)))
-              (lambda (window)
-                (member (orrery.wm:window-app-id window) app-ids :test #'string-equal)))))
-
-(define-app-pad "music" "spotify" "spotify" '(1/8 1/8 3/4 3/4))
-(define-app-pad "passwords" ("1password" "com.onepassword.OnePassword") "1password"
-  '(1/4 1/6 1/2 2/3))
-(define-app-pad "signal" "signal" "signal-desktop" '(2/8 2/8 3/5 3/5))
-(define-app-pad "email" "com-fastmail-fastmail" "fastmail" '(2/8 2/8 3/5 3/5))
-(define-app-pad "discord" "discord" "discord" '(2/8 2/8 3/5 3/5))
-(define-app-pad "notes" "com.system76.CosmicEdit" "cosmic-edit" '(2/8 2/8 3/5 3/5))
-(define-app-pad "clock" "clock.clock.clock" "~/.local/bin/clock" '(1/5 1/5 1/5 1/5))
+;; APP-ID, a string or a list of them, matches ignoring case.
+(define-pad "music" :app-id "spotify" :command "spotify"
+  :box '(1/8 1/8 3/4 3/4))
+(define-pad "passwords" :app-id '("1password" "com.onepassword.OnePassword")
+  :command "1password" :box '(1/4 1/6 1/2 2/3))
+(define-pad "signal" :app-id "signal" :command "signal-desktop"
+  :box '(2/8 2/8 3/5 3/5))
+(define-pad "email" :app-id "com-fastmail-fastmail" :command "fastmail"
+  :box '(2/8 2/8 3/5 3/5))
+(define-pad "discord" :app-id "discord" :command "discord"
+  :box '(2/8 2/8 3/5 3/5))
+(define-pad "notes" :app-id "com.system76.CosmicEdit" :command "cosmic-edit"
+  :box '(2/8 2/8 3/5 3/5))
+(define-pad "clock" :app-id "clock.clock.clock" :command "~/.local/bin/clock"
+  :box '(1/5 1/5 1/5 1/5))
 ;; "free" has no definition: it launches nothing and claims nothing, and holds
 ;; whatever (send-to-pad "free") puts there.
 
