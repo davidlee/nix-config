@@ -66,7 +66,12 @@ REPORTED = "reported"  # an unmapped production OpenRouter model, on the fake
 CHATGPT = ("chatgpt/gpt-6.1-sol", "chatgpt/gpt-6.1-terra")
 # production Gemini models on Google AI Studio, on the fake: standard, Flex
 GEMINI = ("gemini/gemini-4-neon", "gemini/gemini-4-neon-flex")
-MINIMAX = "minimax/MiniMax-M4"  # production, on the fake's /minimax/ path
+# production MiniMax models (gateway name -> upstream id), on the fake's /minimax/ path
+MINIMAX = {
+    "minimax/MiniMax-M4": "MiniMax-M4",
+    "minimax/MiniMax-M3": "MiniMax-M3",
+    "minimax/DeepSeek-Flash": "DeepSeek-Flash",
+}
 
 
 def model_list(config_dir):
@@ -1761,43 +1766,37 @@ class GeminiTest(unittest.TestCase):
 
 
 class MiniMaxTest(unittest.TestCase):
-    """MiniMax M4 on its OpenAI-compatible API: every reasoning_effort pi
-    offers reaches it, with reasoning_split and the max_completion_tokens pi
-    sends; its reasoning_content comes back, streamed and not, and goes
-    back on the assistant message before a tool result, as MiniMax
-    requires; and it is charged at its params' prices, cached input at the
-    cache-read price."""
+    """MiniMax's models on its OpenAI-compatible API (M4, M3, and the
+    DeepSeek-Flash it serves): every reasoning_effort pi may send reaches it,
+    with reasoning_split and the max_completion_tokens pi sends; its
+    reasoning_content comes back, streamed and not, and goes back on the
+    assistant message before a tool result, as MiniMax requires; and it is
+    charged at its params' prices, cached input at the cache-read price."""
 
     def test_reasoning_effort_reaches_it_with_reasoning_split(self):
         gateway = fake()
-        key = issue("minimax-effort", models=[MINIMAX])
-        for effort in ("low", "medium", "high", "xhigh", "max"):
-            with self.subTest(effort=effort):
-                gateway.upstream.reset()
-                response = chat(
-                    key,
-                    model=MINIMAX,
-                    via=gateway.client,
-                    reasoning_effort=effort,
-                    max_completion_tokens=100,
-                )
-                self.assertEqual(response.status_code, 200, response.text)
-                [body] = gateway.upstream.minimax
-                self.assertEqual(body["model"], "MiniMax-M4")
-                self.assertEqual(body["reasoning_effort"], effort)
-                self.assertIs(body["reasoning_split"], True)
-                self.assertEqual(body["max_completion_tokens"], 100)
+        key = issue("minimax-effort", models=list(MINIMAX))
+        for model, upstream in MINIMAX.items():
+            for effort in ("none", "low", "medium", "high", "xhigh", "max"):
+                with self.subTest(model=model, effort=effort):
+                    gateway.upstream.reset()
+                    response = chat(
+                        key,
+                        model=model,
+                        via=gateway.client,
+                        reasoning_effort=effort,
+                        max_completion_tokens=100,
+                    )
+                    self.assertEqual(response.status_code, 200, response.text)
+                    [body] = gateway.upstream.minimax
+                    self.assertEqual(body["model"], upstream)
+                    self.assertEqual(body["reasoning_effort"], effort)
+                    self.assertIs(body["reasoning_split"], True)
+                    self.assertEqual(body["max_completion_tokens"], 100)
 
     def test_reasoning_comes_back_and_goes_back(self):
         gateway = fake()
-        key = issue("minimax-reasoning", models=[MINIMAX])
-        response = chat(key, model=MINIMAX, via=gateway.client)
-        self.assertEqual(response.status_code, 200, response.text)
-        message = response.json()["choices"][0]["message"]
-        self.assertEqual(message["reasoning_content"], MINIMAX_REASONING)
-        streamed = chat(key, model=MINIMAX, via=gateway.client, stream=True)
-        self.assertEqual(streamed.status_code, 200, streamed.text)
-        self.assertIn(json.dumps(MINIMAX_REASONING), streamed.text)
+        key = issue("minimax-reasoning", models=list(MINIMAX))
         call = {
             "id": "call_1",
             "type": "function",
@@ -1813,31 +1812,48 @@ class MiniMaxTest(unittest.TestCase):
             },
             {"role": "tool", "tool_call_id": "call_1", "content": "hi"},
         ]
-        gateway.upstream.reset()
-        response = chat(
-            key, model=MINIMAX, via=gateway.client, tools=ECHO_TOOLS, messages=messages
-        )
-        self.assertEqual(response.status_code, 200, response.text)
-        [body] = gateway.upstream.minimax
-        self.assertEqual(body["messages"][1]["reasoning_content"], MINIMAX_REASONING)
+        for model in MINIMAX:
+            with self.subTest(model=model):
+                response = chat(key, model=model, via=gateway.client)
+                self.assertEqual(response.status_code, 200, response.text)
+                message = response.json()["choices"][0]["message"]
+                self.assertEqual(message["reasoning_content"], MINIMAX_REASONING)
+                streamed = chat(key, model=model, via=gateway.client, stream=True)
+                self.assertEqual(streamed.status_code, 200, streamed.text)
+                self.assertIn(json.dumps(MINIMAX_REASONING), streamed.text)
+                gateway.upstream.reset()
+                response = chat(
+                    key,
+                    model=model,
+                    via=gateway.client,
+                    tools=ECHO_TOOLS,
+                    messages=messages,
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                [body] = gateway.upstream.minimax
+                self.assertEqual(
+                    body["messages"][1]["reasoning_content"], MINIMAX_REASONING
+                )
 
     def test_charged_at_params_prices_cached_input_at_cache_read(self):
         gateway = fake()
-        key = issue("minimax-spend", models=[MINIMAX])
-        params = deployment(PRODUCTION_CONFIG, MINIMAX)
+        key = issue("minimax-spend", models=list(MINIMAX))
         cached = MINIMAX_USAGE["prompt_tokens_details"]["cached_tokens"]
-        charge = (
-            (MINIMAX_USAGE["prompt_tokens"] - cached) * params["input_cost_per_token"]
-            + cached * params["cache_read_input_token_cost"]
-            + MINIMAX_USAGE["completion_tokens"] * params["output_cost_per_token"]
-        )
-        for stream in (False, True):
-            with self.subTest(stream=stream):
-                gateway.upstream.reset()
-                before = spent("minimax-spend")
-                response = chat(key, model=MINIMAX, via=gateway.client, stream=stream)
-                self.assertEqual(response.status_code, 200, response.text)
-                assert_spend_rose_by("minimax-spend", before, charge)
+        for model in MINIMAX:
+            params = deployment(PRODUCTION_CONFIG, model)
+            charge = (
+                (MINIMAX_USAGE["prompt_tokens"] - cached)
+                * params["input_cost_per_token"]
+                + cached * params["cache_read_input_token_cost"]
+                + MINIMAX_USAGE["completion_tokens"] * params["output_cost_per_token"]
+            )
+            for stream in (False, True):
+                with self.subTest(model=model, stream=stream):
+                    gateway.upstream.reset()
+                    before = spent("minimax-spend")
+                    response = chat(key, model=model, via=gateway.client, stream=stream)
+                    self.assertEqual(response.status_code, 200, response.text)
+                    assert_spend_rose_by("minimax-spend", before, charge)
 
 
 class ChatGPTToolCallTest(unittest.TestCase):

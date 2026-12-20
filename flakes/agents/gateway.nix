@@ -186,6 +186,7 @@ rec {
     # reasoning_split must be true, so the reasoning is not inlined as
     # <think> tags. Not in LiteLLM 1.108.0's price map, which refuses
     # reasoning_effort for an unmapped model unless allowed (DEC-074).
+    # A model's own `pi` wins, so it may bring its own thinkingLevelMap.
     minimax = id: pi: {
       model = "minimax/${id}";
       provider = "minimax";
@@ -196,8 +197,7 @@ rec {
           allowed_openai_params = ["reasoning_effort"];
         };
       pi =
-        pi
-        // {
+        {
           reasoning = true;
           input = ["text" "image"];
           thinkingLevelMap = {
@@ -218,7 +218,8 @@ rec {
             thinkingFormat = "openai";
             requiresReasoningContentOnAssistantMessages = true;
           };
-        };
+        }
+        // pi;
     };
     # named <provider>/<id> (DEC-069)
     named = provider: helper: ids:
@@ -278,6 +279,55 @@ rec {
           input = 0.8;
           output = 3.1;
           cacheRead = 0.05;
+          cacheWrite = 0;
+        };
+      };
+      # pi 1.10.0's built-in minimax entry, but for the context window:
+      # input above 512000 tokens costs double, and pricedAt has no tiers, so
+      # the window stops short of them (DEC-057: never under-count). M3
+      # accepts reasoning_effort and ignores it, "none" too (probed
+      # 2026-12-21): one level, as no other would differ.
+      "minimax/MiniMax-M3" = minimax "MiniMax-M3" {
+        name = "MiniMax M3";
+        contextWindow = 512000;
+        maxTokens = 524288; # MiniMax refuses more (probed 2026-12-21)
+        thinkingLevelMap = {
+          off = null;
+          minimal = null;
+          low = null;
+          medium = null;
+          high = "high";
+          xhigh = null;
+          max = null;
+        };
+        cost = {
+          input = 0.3;
+          output = 1.2;
+          cacheRead = 0.06;
+          cacheWrite = 0;
+        };
+      };
+      # DeepSeek V4.1 Flash, served by MiniMax itself on the subscription.
+      # Prices are MiniMax's peak rates (platform.minimax.io pricing), the
+      # same as DeepSeek's own. Unlike M4, "none" switches thinking off
+      # (probed 2026-12-21).
+      "minimax/DeepSeek-Flash" = minimax "DeepSeek-Flash" {
+        name = "DeepSeek V4.1 Flash (MiniMax)";
+        contextWindow = 1000000;
+        maxTokens = 393216; # MiniMax refuses more (probed 2026-12-21)
+        thinkingLevelMap = {
+          off = "none";
+          minimal = null;
+          low = "low";
+          medium = "medium";
+          high = "high";
+          xhigh = "xhigh";
+          max = "max";
+        };
+        cost = {
+          input = 0.3;
+          output = 1.2;
+          cacheRead = 0.006;
           cacheWrite = 0;
         };
       };

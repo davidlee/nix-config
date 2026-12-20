@@ -164,7 +164,7 @@ in {
               }
               // lib.mapAttrs (_: onFakeAt "/minimax/v1") {
                 # MiniMax, apart from OpenRouter's path: it reports no cost
-                inherit (proxy.defaults.models) "minimax/MiniMax-M4";
+                inherit (proxy.defaults.models) "minimax/MiniMax-M4" "minimax/MiniMax-M3" "minimax/DeepSeek-Flash";
               };
           };
         } ''
