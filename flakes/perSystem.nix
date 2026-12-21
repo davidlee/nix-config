@@ -39,6 +39,14 @@ in {
       # The satan room's door data (features/satan/room.nix); the feature is Linux only.
       satan-room = evalTests ./features/satan/room-test.nix;
 
+      # The database backups' shared script, on a disposable cluster.
+      pg-dump-set = pkgs.runCommand "pg-dump-set-test" {nativeBuildInputs = [pkgs.postgresql_18];} ''
+        cp ${./features/services/pg-dump-set} pg-dump-set
+        cp ${./features/services/pg-dump-set-test} pg-dump-set-test
+        bash ./pg-dump-set-test
+        touch $out
+      '';
+
       # quotient's form contract over the machine-default family (agents.quotient).
       quotient-forms = inputs.quotient.lib.checkFormFamily {
         inherit pkgs;

@@ -13,7 +13,7 @@
     roomDoor = import ./room.nix config.home.homeDirectory;
     backup = pkgs.writeShellApplication {
       name = "satan-postgres-backup";
-      runtimeInputs = [pkgs.coreutils pkgs.findutils pkgs.postgresql_18];
+      runtimeInputs = [pkgs.coreutils pkgs.postgresql_18 (import ../services/pg-dump-set.nix pkgs)];
       text = builtins.readFile ./postgres-backup;
     };
   in {

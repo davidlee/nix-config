@@ -292,7 +292,9 @@ Each completed UTC timestamped directory under
 `schema.dump`. Both are PostgreSQL 18 custom-format archives. The full dump is
 the database restore source; the schema-only dump is available for schema
 inspection or restoration. After a new set is published, the service retains
-the newest 30 complete sets. Restore has not been rehearsed; use `pg_restore`
+the newest 30 complete sets. The tunnel is `features/satan/postgres-backup`;
+the dumps, publication and retention are `features/services/pg-dump-set`, which
+postal's backup shares. Restore has not been rehearsed; use `pg_restore`
 with `full.dump` and an appropriately prepared target database, and do not
 interpret the schema archive as a replacement for the full data dump.
 

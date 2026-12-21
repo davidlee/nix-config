@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# pg-dump-set <dest>: dump one PostgreSQL database into a new set in <dest>, a
+# private directory: <UTC time>-<pid>/{full,schema}.dump, custom format. libpq's
+# variables (PGHOST, PGUSER, PGDATABASE) name the database. A set appears only
+# when both dumps succeeded; then the newest 30 are kept. Whatever else is in
+# <dest> is left alone.
+set -euo pipefail
+umask 077
+
+if [ "$#" -ne 1 ]; then
+  echo "usage: pg-dump-set <dest>" >&2
+  exit 2
+fi
+dest=$1
+keep=30
+
+mkdir -p -- "$dest"
+chmod 700 -- "$dest"
+
+tmp=
+cleanup() {
+  status=$?
+  trap - EXIT INT TERM
+  if [ -n "$tmp" ]; then
+    rm -rf -- "$tmp"
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+tmp=$(mktemp -d "$dest/.partial.XXXXXX")
+
+stamp="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+pg_dump -F c -f "$tmp/full.dump"
+pg_dump -F c --schema-only -f "$tmp/schema.dump"
+
+final="$dest/$stamp"
+mv -T -- "$tmp" "$final"
+tmp=
+
+mapfile -t candidates < <(
+  find "$dest" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+)
+completed=()
+for set_name in "${candidates[@]}"; do
+  [[ "$set_name" =~ ^20[0-9]{6}T[0-9]{6}Z-[0-9]+$ ]] || continue
+  [[ -f "$dest/$set_name/full.dump" && -f "$dest/$set_name/schema.dump" ]] || continue
+  completed+=("$set_name")
+done
+while [ "${#completed[@]}" -gt "$keep" ]; do
+  rm -rf -- "${dest:?}/${completed[0]:?}"
+  completed=("${completed[@]:1}")
+done
+
+printf 'Created full and schema dumps in %s\n' "$final"

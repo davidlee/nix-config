@@ -1,12 +1,14 @@
 # agents.postal: postal's broker, the agent mailbox, as a user service on the
-# host's PostgreSQL (postal CHR-005, CHR-007). The launcher is in
-# features/terminal.nix (overlays/postal.nix).
+# host's PostgreSQL (postal CHR-005, CHR-007), with a daily backup of its
+# database (postal CHR-009). The launcher is in features/terminal.nix
+# (overlays/postal.nix).
 # Listed in ../agents.nix. Linux only: the broker reads /proc.
 #
 # Smoke:
 #   systemctl --user status postal-broker
 #   journalctl --user -u postal-broker -f
 #   psql -U postal -d postal -c 'select count(*) from launches'
+#   systemctl --user start postal-backup && ls ~/.local/state/postal-backup
 {lib, ...}: {
   name = "postal";
   requires = ["services.postgresql"];
@@ -36,7 +38,9 @@
     inputs,
     pkgs,
     ...
-  }: {
+  }: let
+    database = ["PGHOST=/run/postgresql" "PGUSER=postal" "PGDATABASE=postal"];
+  in {
     systemd.user.services.postal-broker = {
       Unit.Description = "postal broker: the agent mailbox";
       Service = {
@@ -44,7 +48,7 @@
         # Its runtime directory is $XDG_RUNTIME_DIR/postal. No
         # RuntimeDirectory=: jails mount directories below it, and systemd
         # would delete them when the broker stops.
-        Environment = ["PGHOST=/run/postgresql" "PGUSER=postal" "PGDATABASE=postal"];
+        Environment = database;
         # Exit 1 is every failure, the loss of the database among them, and
         # asks for a new start; 0 is a stop somebody asked for. A user unit
         # cannot order itself after the system's postgresql.service: until it
@@ -60,6 +64,34 @@
         StandardError = "journal";
       };
       Install.WantedBy = ["default.target"];
+    };
+
+    # Each set is complete, so a restore needs one directory only. Restore:
+    # postal's docs/install.md, "Backups".
+    systemd.user.services.postal-backup = {
+      Unit = {
+        Description = "Back up postal's database";
+        # A missed run is caught up at login, perhaps before PostgreSQL is up:
+        # try 5 times, then stay failed until the next day.
+        StartLimitIntervalSec = 600;
+        StartLimitBurst = 5;
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${lib.getExe (import ../services/pg-dump-set.nix pkgs)} %S/postal-backup";
+        Environment = database;
+        Restart = "on-failure";
+        RestartSec = 30;
+      };
+    };
+
+    systemd.user.timers.postal-backup = {
+      Unit.Description = "Daily backup of postal's database";
+      Timer = {
+        OnCalendar = "*-*-* 03:00:00";
+        Persistent = true;
+      };
+      Install.WantedBy = ["timers.target"];
     };
   };
 }

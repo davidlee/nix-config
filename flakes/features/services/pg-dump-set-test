@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Behaviour tests for pg-dump-set, on a disposable cluster that listens on a
+# socket in a temporary directory only. Needs PostgreSQL's programs on PATH;
+# checks.<system>.pg-dump-set provides them.
+#
+#   ./pg-dump-set-test
+
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+script=$here/pg-dump-set
+
+work=$(mktemp -d)
+cleanup() {
+  pg_ctl -D "$work/cluster" -m immediate stop >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAIL $case: $*" >&2
+  exit 1
+}
+
+# ---------------------------------------------------------------- fixtures
+
+case=setup
+initdb -D "$work/cluster" -U owner -A trust --no-sync >/dev/null
+pg_ctl -D "$work/cluster" -w -l "$work/log" \
+  -o "-c listen_addresses='' -c unix_socket_directories='$work' -c fsync=off" \
+  start >/dev/null || { cat "$work/log" >&2; exit 1; }
+export PGHOST=$work PGPORT=5432 PGUSER=owner PGDATABASE=source
+createdb source
+psql -qv ON_ERROR_STOP=1 <<'SQL'
+create table messages (id int primary key, body text not null);
+create table deliveries (id int primary key, message int not null references messages);
+insert into messages select n, 'body ' || n from generate_series(1, 50) n;
+insert into deliveries select n, n from generate_series(1, 20) n;
+SQL
+
+# A pg_dump whose schema-only dump fails, after a full dump that succeeds.
+mkdir "$work/stubs"
+cat >"$work/stubs/pg_dump" <<STUB
+#!/bin/sh
+case "\$*" in *--schema-only*) echo "schema dump broke" >&2; exit 1 ;; esac
+exec "$(command -v pg_dump)" "\$@"
+STUB
+chmod +x "$work/stubs/pg_dump"
+
+run() { bash "$script" "$dest" >"$work/out" 2>&1; }
+
+# The names in $dest, hidden ones too, in order.
+entries() { find "$dest" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort; }
+
+# old_sets <n>: n complete sets from January 2020, one a day.
+old_sets() {
+  local day
+  for day in $(seq -w 1 "$1"); do
+    mkdir "$dest/202001${day}T160000Z-1"
+    touch "$dest/202001${day}T160000Z-1/"{full,schema}.dump
+  done
+}
+
+counts() {
+  psql -d "$1" -tAc "select 'messages', count(*) from messages
+    union all select 'deliveries', count(*) from deliveries order by 1"
+}
+
+# ------------------------------------------------------------------- cases
+
+case="a run publishes one private set that restores"
+dest=$work/new/dir
+run || fail "$(cat "$work/out")"
+[ "$(entries | wc -l)" = 1 ] || fail "entries: $(entries)"
+set_dir=$dest/$(entries)
+[ "$(stat -c %a "$dest")" = 700 ] || fail "the destination is not private"
+[ "$(stat -c %a "$set_dir/full.dump")" = 600 ] || fail "the dump is not private"
+grep -qF "$set_dir" "$work/out" || fail "the output does not name the set"
+createdb restored
+pg_restore --exit-on-error -d restored "$set_dir/full.dump"
+[ "$(counts restored)" = "$(counts source)" ] || fail "row counts: $(counts restored)"
+createdb schema_only
+pg_restore --exit-on-error -d schema_only "$set_dir/schema.dump"
+[ "$(counts schema_only)" = $'deliveries|0\nmessages|0' ] || fail "the schema dump has rows"
+
+case="only the oldest complete sets are pruned, down to 30"
+dest=$work/prune
+mkdir "$dest"
+old_sets 31
+mkdir "$dest/20190101T160000Z-1" "$dest/by-hand"
+touch "$dest/20190101T160000Z-1/full.dump" "$dest/before-0003.sql"
+run || fail "$(cat "$work/out")"
+kept=$(entries)
+[ "$(grep -c '^202' <<<"$kept")" = 30 ] || fail "kept: $kept"
+! grep -qE '^2020010[12]T' <<<"$kept" || fail "an oldest set is left: $kept"
+for other in 20200103T160000Z-1 20190101T160000Z-1 by-hand before-0003.sql; do
+  grep -qxF -- "$other" <<<"$kept" || fail "$other is gone"
+done
+
+case="a failed dump publishes nothing and prunes nothing"
+dest=$work/failed
+mkdir "$dest"
+old_sets 31
+before=$(entries)
+if PGDATABASE=absent run; then fail "exit 0 with no such database"; fi
+[ "$(entries)" = "$before" ] || fail "full dump: $(entries)"
+if PATH=$work/stubs:$PATH run; then fail "exit 0 with a failed schema dump"; fi
+grep -q "schema dump broke" "$work/out" || fail "the error is not shown"
+[ "$(entries)" = "$before" ] || fail "schema dump: $(entries)"
+
+case="no destination is refused"
+if bash "$script" >"$work/out" 2>&1; then fail "exit 0"; fi
+grep -q "usage: pg-dump-set" "$work/out" || fail "$(cat "$work/out")"
+
+echo "pg-dump-set-test: ok"
