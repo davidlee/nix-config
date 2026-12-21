@@ -23,7 +23,6 @@
 
 (load (merge-pathnames "extend.lisp" *load-pathname*))
 (load (merge-pathnames "commands.lisp" *load-pathname*))
-(load (merge-pathnames "columns.lisp" *load-pathname*)) ; strip columns, a prototype (IMP-162)
 
 ;;;; Style: chrome sizes, colours and fonts (orrery DEC-036). These are
 ;;;; orrery's shipped values (ORRERY.WM:DEFAULT-STYLE), written out so they can
@@ -75,14 +74,14 @@
  :split-width 20
  :split-colour "#8ec07cdd"
 
- :font-family "ZedMono Nerd Font Mono Extd"
+ :font-family "Iosevka Nerd Font Mono"
  :font-size 18
 
  :float-offset '(16 16)       ; where a new float lands, from its predecessor
  :float-margin 32             ; how much of a clamped float stays on screen
 
  :strip-centre :on-overflow   ; a strip's focused column: :never, :always, or when
-                              ;   it and the column focus came from don't fit
+                                        ;   it and the column focus came from don't fit
  :strip-centre-fitting t)     ; centre a strip narrower than the screen
 
 (setf *double-click-interval* 220) ; ms: a double-click on a title (default 300)

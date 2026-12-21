@@ -18,13 +18,12 @@
 ;; A string heads the rows after it in the key help, Super+Shift+/. Rows under a
 ;; heading orrery ships join it.
 (bind-keys *root-keymap*
+  "Layout"
+  ("Super+Shift+b" toggle-title-bars) ; as well as orrery's Super+Ctrl+b
+
   "Window"
   ("Super+Alt+c" copy-windows) ; beside orrery's Super+c
-  ;; columns.lisp: join or leave a strip's column; across the strip, move
-  ("Super+Ctrl+Left" join-or-leave-left)
-  ("Super+Ctrl+Right" join-or-leave-right)
-  ("Super+Ctrl+Up" join-or-leave-up)
-  ("Super+Ctrl+Down" join-or-leave-down)
+  ("Super+Alt+b" restore-blocked) ; b for bell; Super+Alt+n shades the others
 
   "Applications"
   ("Super+Return" start-ghostty)
