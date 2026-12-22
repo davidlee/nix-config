@@ -7,7 +7,7 @@ title = "Desktop session: installed, default, current"
 record_kind = "concept"
 status = "draft"
 created = "2026-10-15"
-updated = "2026-10-15"
+updated = "2026-12-22"
 tags = []
 
 [facet]                         # currently empty; seeded for scaffold-order invariant

@@ -11,8 +11,9 @@
 
       ## try for zoom:
       XDG_SESSION_TYPE = "wayland";
-      XDG_SESSION_DESKTOP = "orrery";
-      XDG_CURRENT_DESKTOP = "orrery";
+      # No XDG_CURRENT_DESKTOP / XDG_SESSION_DESKTOP: the launched session
+      # sets its own identity (CPT-001). A global value leaks into processes
+      # and misdirects portal config lookup.
       SDL_VIDEODRIVER = "wayland";
     };
 

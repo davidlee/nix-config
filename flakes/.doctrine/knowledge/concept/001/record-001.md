@@ -13,5 +13,6 @@ Portal configuration is keyed by **portal desktop identifiers** (the value of
 `XDG_CURRENT_DESKTOP` the session sets), not by our feature names. Verify the
 identifier per compositor before encoding a mapping.
 
-Counter-example in the repo: `modules/nixos/wayland.nix` sets both variables
-to `niri` system-wide, which is wrong under umbriel (the session in use).
+The repo no longer sets either variable globally (ISS-001): umbriel sets them
+in its server, river in `~/.config/river/init`, ewm in `ewm-session`. A
+session that sets neither falls back to `portals.conf`.
