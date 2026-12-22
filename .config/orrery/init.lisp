@@ -80,19 +80,13 @@
  ;; ^ changes laid over this style for the pinned context alone: any setting
  ;;   but :inner-gap, :nested-gap and :title-bars, which a context sets itself.
 
- :layout-glyphs (loop for (rule code) on '(share-h #xF0728     ; nf-md-view_parallel
-                                           share-v #xF0729     ; nf-md-view_sequential
-                                           master-stack #xF0574 ; nf-md-view_quilt
-                                           overlay #xF0328     ; nf-md-layers
-                                           tabbed #xF04E9      ; nf-md-tab
-                                           accordion #xF054F   ; nf-md-unfold_more_horizontal
-                                           run-h #xF056B)      ; nf-md-view_array
-                        by #'cddr
-                      append (list rule (string (code-char code))))
+ :layout-icons orrery:*layout-icons*
  ;; ^ the icon at the right end of every bar and tab, naming the innermost
  ;;   container's layout: a container's own, else the window's container's.
- ;;   A rule left out shows none; leave the setting out for no icons.
- :glyph-size 21               ; the layout icons' font size; leave out for :font-size
+ ;;   A plist of rule and icon: drawn, (:grid 16 (:rect x y w h) ...), or a
+ ;;   string, a font glyph. A rule left out shows none; leave the setting
+ ;;   out for no icons. Mix: (list* 'tabbed "T" orrery:*layout-icons*)
+ :icon-size 16                ; the icon's cell; a multiple of 16 draws sharpest
 
  :bar-border "#555544"        ; the 1px line inside a bar, and the focused
                                         ;   window's inner border
