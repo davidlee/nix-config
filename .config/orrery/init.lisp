@@ -117,6 +117,15 @@
 
 (load (merge-pathnames "projects.lisp" *load-pathname*))
 
+;; Named contexts to make (or re-associate) on demand, Super+a s.
+;; The first string is the context name, the second the project ID or NIL.
+(setf *project-context-setup*
+      '(("Orrery" "orrery")
+        ("Postal" "postal")
+        ("Doctrine" "doctrine")
+        ("Notes" "notes")
+        ("WWW" nil)))
+
 ;;;; Shell commands, ported from ~/.config/umbriel/keybinds. Their keys are
 ;;;; in bindings.lisp.
 

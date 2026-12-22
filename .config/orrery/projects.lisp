@@ -84,6 +84,35 @@
            (refuse "A context already has the name ~S." name)
            (progn (switch-context name) (associate-project id)))))))
 
+(defvar *project-context-setup* nil
+  "Pairs of (CONTEXT-NAME PROJECT-ID), with NIL for an unassociated context.")
+
+(defcommand setup-project-contexts ()
+  "Create missing configured project contexts and apply their associations."
+  (call-in-wm
+   (lambda ()
+     ;; The sequence membership and trailing-context readers are WM-layer APIs
+     ;; (facade gaps). Reuse the ordinary naming command for creation.
+     (let ((pairs *project-context-setup*))
+       (when (and (or (= (length pairs) (length (remove-duplicates pairs :key #'first :test #'equal)))
+                      (refuse "Project context setup has duplicate context names."))
+                  (loop for (name id) in pairs
+                        always (and (or (and (stringp name) (plusp (length name)))
+                                        (refuse "Invalid project context name: ~S." name))
+                                    (or (null id) (require-active-project id))
+                                    (let ((existing (find-context *wm* name)))
+                                      (or (null existing)
+                                          (orrery.wm:sequence-context-p *wm* existing)
+                                          (refuse "~S names an overlay context." name))))))
+         (loop for (name id) in pairs
+               for context = (or (find-context *wm* name)
+                                 (let ((blank (orrery.wm:trailing-context *wm*)))
+                                   (rename-context name blank)
+                                   blank))
+               do (if id
+                      (setf (gethash context *context-projects*) id)
+                      (remhash context *context-projects*))))))))
+
 (defcommand visit-project (&optional (id string nil))
   "Choose an active project, then choose one of its contexts or name a new context."
   (cond ((null id) (pick-project "visit-project"))

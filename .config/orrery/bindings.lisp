@@ -26,14 +26,15 @@
   ("g" "Super+g" toggle-gaps))
 
 ;; One application or project action, then back to root. Super+a opens it.
-(defkeymap (application-mode
+(defkeymap (project-mode
             :documentation "Launch an application.")
   ("e" "Super+e" open-emacs-window)
   ("t" "Super+t" start-ghostty)
   ("p" "Super+p" visit-project)
   ("a" "Super+a" associate-project)
   ("c" "Super+c" clear-project)
-  ("i" "Super+i" inspect-project))
+  ("i" "Super+i" inspect-project)
+  ("s" "Super+s" setup-project-contexts))
 
 ;;;; Root
 
@@ -42,7 +43,7 @@
 (bind-keys *root-keymap*
   "Modes"
   ("Super+h" visibility-mode) ; h for hide
-  ("Super+a" application-mode)
+  ("Super+a" "Super+Alt+p" project-mode)
 
   "Layout"
   ("Super+Shift+b" toggle-title-bars) ; as well as orrery's Super+Ctrl+b
@@ -67,8 +68,8 @@
   ("Super+semicolon" (raise-or-run "kitty" "kitty"))
   ;; TODO: pick one ...
   ("Ctrl+Alt+Shift+e" (raise-or-run "org.kde.dolphin" "dolphin")) ;; meh-e
-  ("Super+Ctrl+Alt+Shift+e" (raise-or-run "dev.noctalia.luciole" "luciole"))
-  ("Super+e" (raise-or-run "io.github.lgse.Strata" "strata"))
+  ;;("Super+Ctrl+Alt+Shift+e" (raise-or-run "dev.noctalia.luciole" "luciole"))
+  ;;("Super+e" (raise-or-run "io.github.lgse.Strata" "strata"))
 
   "Shell"
   ("Super+space" toggle-vicinae)

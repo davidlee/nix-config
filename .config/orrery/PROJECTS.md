@@ -16,6 +16,7 @@ Super+a opens application mode. The next key can be pressed with Super held.
 | c | Clear the context's association |
 | i | Inspect the current context's project via a notification |
 | p | Visit a project, choose an associated context, or name a new one |
+| s | Set up the named project contexts declared in `init.lisp` |
 
 The registered commands also work through the `orrery` CLI. For example,
 `orrery associate-project orrery`, `orrery project-association` and
@@ -26,6 +27,22 @@ The registered commands also work through the `orrery` CLI. For example,
 and `(export-projects)`. The project readers include `project-id`, `project-name`,
 `project-root`, and `project-active`. Path matching is lexical and respects
 directory boundaries, including nonexistent roots.
+
+Set `*project-context-setup*` in `init.lisp` to the desired pairs, for example:
+
+```lisp
+(setf *project-context-setup*
+      '(("Orrery" "orrery") ("Orrery review" "orrery") ("Postal" "postal")
+        ("Notes" nil)))
+```
+
+Run `(setup-project-contexts)`, `orrery setup-project-contexts`, or Super+a s.
+The command is also listed in Super+x. It reuses existing named contexts, creates
+missing ones in the declared order, and applies the declared associations.
+Use `nil` as the project ID for an ordinary context; it clears any existing
+association for that context. The command
+keeps the current context; if that context is the trailing blank, it may become
+the first new named context, following normal Orrery context creation semantics.
 
 Associations belong to a live context object. They survive registry and config
 reloads, context renames and reordering. An unnamed empty context can be collected
