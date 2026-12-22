@@ -1,0 +1,42 @@
+memory_uid = "mem_01a29dc4ea05781180e13934e2ee183a"
+memory_key = "mem.pattern.flakes.drv-gate-pin-moving-checkout"
+schema_version = 1
+memory_type = "pattern"
+status = "active"
+title = "Attributing a drv-gate diff to a moving dev checkout: pin it on both sides"
+summary = "When a dev checkout moves between drv snapshots, compare a git-archive copy and the working tree with that checkout pinned by ?rev= in both evals"
+created = "2026-12-22"
+updated = "2026-12-22"
+
+[scope]
+paths = ["justfile", "bin/dev-checkouts"]
+globs = []
+commands = ["just drvs"]
+tags = ["nix", "gate"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "629ca1fcd8155179e35d75f9a4369be04b13a730"
+ref_name = "refs/heads/main"
+checkout_state_id = "1a6450d246b42ecf4cbdf6d037b69cfdd61275a65cb41afb1de1ed686dec02c4"
+base_commit = "8ec02aad88a43d994df1acf8aa1c995f77216931"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "medium"
+
+[ranking]
+severity = "none"
+weight = 0
+
