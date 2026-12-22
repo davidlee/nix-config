@@ -137,3 +137,10 @@
     (spawn (if directory
                (format nil "emacsclient -nc -- ~A" (uiop:escape-shell-token (concatenate 'string (string-right-trim "/" directory) "/")))
                "emacsclient -nc"))))
+
+(defcommand open-project-files ()
+  "Open Strata in the current project's working directory."
+  (let ((directory (current-working-directory)))
+    (spawn (if directory
+               (format nil "strata ~A" (uiop:escape-shell-token directory))
+               "strata"))))

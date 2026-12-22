@@ -30,6 +30,7 @@
             :documentation "Launch an application.")
   ("e" "Super+e" open-emacs-window)
   ("t" "Super+t" start-ghostty)
+  ("f" "Super+f" open-project-files)
   ("p" "Super+p" visit-project)
   ("a" "Super+a" associate-project)
   ("c" "Super+c" clear-project)

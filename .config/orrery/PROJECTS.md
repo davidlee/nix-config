@@ -6,12 +6,13 @@ bindings. In `orrery-user`, `(reload-projects)` replaces the declarations and
 atomically refreshes `$XDG_CACHE_HOME/orrery/projects.json` (default `~/.cache`).
 If the declarations fail to load, the last successful registry remains in place.
 
-Super+a opens application mode. The next key can be pressed with Super held.
+Super+a opens project mode. The next key can be pressed with Super held.
 
 | Key | Action |
 | --- | --- |
 | e | Open Emacs in the current project's directory, visiting it in Dired |
 | t | Open Ghostty in the current project's directory (also Super+Return from root) |
+| f | Open Strata in the current project's directory |
 | a | Associate the current context with an active project |
 | c | Clear the context's association |
 | i | Inspect the current context's project via a notification |
