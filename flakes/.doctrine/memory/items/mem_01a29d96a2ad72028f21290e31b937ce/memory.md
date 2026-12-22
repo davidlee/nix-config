@@ -1,0 +1,3 @@
+workarounds/probes.nix storePathOf (l.86-95) reads `pkg.outPath`. For a package that is `meta.broken` on the probe's system, that throws and breaks `flake.workaroundProbes`. Give such a probe `signal = "manual"` (storePath null), and recheck by hand at updates.
+
+Also: `features/available.nix` uses `availableOn`, which reads meta.platforms only and does not see `meta.broken`, so a broken package needs a `platform-skips.nix` entry. Found designing SL-025 (wl-clicker, broken on aarch64-linux only); DEC-132.

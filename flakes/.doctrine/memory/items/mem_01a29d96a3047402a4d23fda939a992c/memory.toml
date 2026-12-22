@@ -1,0 +1,42 @@
+memory_uid = "mem_01a29d96a3047402a4d23fda939a992c"
+memory_key = "mem.fact.doctrine.design-sections-sort-by-id"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "Design sections render in id order"
+summary = "doctrine design materialise orders design.md sections by section id, alphabetically; choose ids that sort in reading order"
+created = "2026-12-22"
+updated = "2026-12-22"
+
+[scope]
+paths = []
+globs = []
+commands = []
+tags = ["doctrine"]
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "fb2755170f847dbf9539acfc56b3063cad9962e9"
+ref_name = "refs/heads/main"
+checkout_state_id = "ee23d6738bfe52c91bf4e2dbdc15bb14dbd06f92845818dd282125b8c88dabfd"
+base_commit = "59fabe2c81b5116f28e7ab7d2684a0d1693cfdf1"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "high"
+
+[ranking]
+severity = "none"
+weight = 0
+

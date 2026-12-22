@@ -1,0 +1,138 @@
+id = 25
+slug = "nixosvm-host"
+title = "Gungnir: graphical aarch64 NixOS guest host for the work Mac"
+status = "plan"
+created = "2026-12-22"
+updated = "2026-12-22"
+tags = []
+
+[relationships]
+needs = []                      # slice→work hard prerequisite
+after = []                      # slice→work soft sequence: { to, rank }
+
+[[selector]]
+selector = "hosts.nix"
+intent = "scope-relevant"
+
+[[selector]]
+selector = "features/profiles/**"
+intent = "scope-relevant"
+
+[[selector]]
+selector = "features/platform-skips.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "features/comms.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "features/media.nix"
+intent = "design-target"
+
+[[selector]]
+selector = ".doctrine/rfc/**"
+intent = "scope-relevant"
+
+[[selector]]
+selector = "hosts/Gungnir/**"
+intent = "scope-relevant"
+
+[[selector]]
+selector = "hosts/Sleipnir/config.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "features/desktop/core/wayland_packages.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "features/virt.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "features/available.nix"
+intent = "scope-relevant"
+
+[[selector]]
+selector = "modules/nixos/boot.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "flake.lock"
+intent = "design-target"
+
+[[selector]]
+selector = "workarounds/**"
+intent = "scope-relevant"
+
+[[selector]]
+selector = "README.md"
+intent = "design-target"
+
+[[selector]]
+selector = "hosts/Gungnir/meta.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "hosts/Gungnir/config.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "hosts/Gungnir/machine.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "hosts/Gungnir/features.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "hosts/Gungnir/home.nix"
+intent = "design-target"
+
+[[selector]]
+selector = "workarounds/default.nix"
+intent = "design-target"
+
+[[selector]]
+selector = ".doctrine/rfc/001/rfc-001.md"
+intent = "design-target"
+
+[[relation]]
+label = "governed_by"
+target = "ADR-001"
+
+[[relation]]
+label = "governed_by"
+target = "ADR-005"
+
+[[relation]]
+label = "references"
+role = "concerns"
+descriptor = "guest shape and feature selection"
+target = "QUE-004"
+
+[[relation]]
+label = "related"
+target = "IMP-072"
+
+[[relation]]
+label = "related"
+target = "RFC-001"
+
+[[relation]]
+label = "related"
+target = "EVD-007"
+
+[[relation]]
+label = "related"
+target = "ISS-033"
+
+# STRUCTURAL relations are uniform `[[relation]]` rows, never a typed
+# `[relationships]` axis. Slices carry no typed STRUCTURAL
+# relation axes — the `[relationships]` table above holds only the dep/seq payload
+# (`needs`/`after`). Author a structural edge with the `doctrine link` verb
+# — it validates the (source, label) pair and resolves the target:
+#   doctrine link SL-NNN specs SPEC-NNN
+#   doctrine link SL-NNN governed_by ADR-NNN
+# `doctrine inspect SL-NNN` renders the inbound + outbound edges.

@@ -1,0 +1,1 @@
+The design run renders sections into design.md in alphabetical order of their `sec-` ids, not declaration order (seen in SL-024 and SL-025). Choose ids that sort in reading order (e.g. `sec-a-overview` …) when declaring them; a section cannot be removed afterwards.

@@ -1,0 +1,487 @@
+id    = 50
+slug  = "design-review-of-sl-025"
+title = "design review of SL-025"
+# no status — a review's status is DERIVED from its findings, so
+# it is never stored (the storage rule forbids derived data in authored files).
+
+[review]
+facet     = "design"     # scope|design|plan|phase-plan|implementation|code-review|reconciliation
+raiser    = "raiser"
+responder = "responder"
+rounds_base = 0
+contests_base = 0
+concluded = true
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Adversarial SL-025 design pass by codex, acting in RV-050's declared raiser role. Reviewed the Overview, scope, full design, research with its verification markers, EVD-006/007, DEC-016/019/024/033/038/052/056/132, ADR-001–005, RFC-001 W7 and SPEC-002, and the Doctrine REV target rule. Traced the actual factories, profiles, platform package filter, overlays, probe registry, lock graph, first boot, and V1–V7. Read-only Nix eval of the proposed resolver block returned the six V5 exclusions plus River/Sway and no declared prerequisite failure, and the currently exported flake has no selections output (`.#selections.Sleipnir.off` refused). Using actual Sleipnir pkgs, wrapping the three lists kept 6/6, 5/5 and 91/91 entries with equal ordered drvPaths. An isolated aarch64 pinned package-set probe with the proposed skip removed just discord, spotify and wl-clicker and forced drvPaths for the retained entries. Moving smolvm to either end of Sleipnir's effective six-overlay list kept sampled smolvm, zmx, whisper-cpp-rocm and llama-cpp-prism-rocm drvPaths equal. Current Sleipnir EFI value evaluated true; the isolated proposed machine plus base mkDefault evaluated an aarch64 NixOS toplevel with EFI writes false and the specified virtio initrd modules. The pin's installer supports flakes, nixos-enter -c, root password setup, and the mutable user HM bootstrap package exists. Both current locks passed the no-local-path/file-node scan; this is distinct from proving fresh fetches or the published revision. Reviewed UTM's documented QEMU/Apple disk, boot and sharing requirements and the pinned guest-agent definitions. These are scoped evaluation and source witnesses. Whole-host post-change drv equality, published Gungnir system and HM, install/activation, firmware fallback, guest agents, shares and both runtime backends remain unverified."
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Codex raiser round against materialized SL-025 design run revision 37 and revised scope. Replayed all nine responses against the in-repo design and actual source. Verified at design level F-2/F-3/F-5/F-6/F-7/F-8 and accepted the explicit ISS-033 follow-up for F-9. Contested F-1 (the V8 bootstrap provisions a launcher and a behavior witness but leaves dotfiles and actual Orrery WM revisions unspecified) and F-4 (separate snapshots added, but the root follows agents/zmux and the local override masks whether the published lock changed). Raised F-10 on the new pre-push V8 reference in the sequence diagram. Re-read the typed REV relation, first-login init, README bootstrap, profile/resolver, lock graph and probe implementation. No-write Nix evaluations forced the existing live probe registry, the locked ARM Orrery dev-tools and River drvPaths, and an isolated evaluation using the actual resolver projections and greeter confirmed sessionNames [river, sway] and default river. The shared-change gate, updated published revision evaluation, activation and VM checklist are future implementation/runtime evidence."
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Codex raiser round 3 against materialized SL-025 design revision 43, Verification and Shared fixes. Verified F-1 and F-10 at design level. Independently checked Orrery ancestry and identical River source/hash, and evaluated the chosen stable candidate's published aarch64 dev-tools drvPath without building. Contested F-4: the corrected agents/zmux root lock witness proves pin identity, but the unchanged local agents override masks drift in the published lock transition. Independently observed agents commits 84455506 and eb8eb0ca and two different pi-gateway-models.json derivations at the identical zmux revision. Rechecked the revised diagram and handoff sequencing; raised no new findings. The full frozen-lock derivation comparison and guest runtime checklist remain implementation evidence."
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Codex raiser round 4, SL-025 materialized design revision 49, Verification and Shared fixes. Verified F-4 at design level using the actual build/switch flags and normalized gate, actual agents publication and scoped commit diff, root/subflake pin readback, ancestry of 1c0cd76, and read-only published ARM zmx/zmx-new evaluations. Raised F-11 on the new blanket published-consumer claim after evaluating the actual Sleipnir registry target with and without the recipe override at the respective build and lookup boundaries. Raised F-12 on the mismatch between the new ancestry rule and the scope's exact 8f0d672 objective. No gate or boot run."
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Codex raiser round 5, materialized SL-025 revision 53. Verified F-11 against the documented deployment recipes and the root-source registry mechanism, and F-12 against the updated scope, both actual locks, the published agents lock, Git ancestry and a no-write ARM evaluation at 1c0cd76. Raised F-13 on the newly dropped V2a before/after measurement, which remains promised by the scope and Verification lead-in. No build, deployment or VM test."
+
+[[review.turn]]
+act = "conclude"
+role = "raiser"
+note = "Round 6 routing pass by codex, materialized SL-025 design revision 60. The responder used the raiser role to reopen F-1/F-2/F-3/F-4/F-5/F-8 solely to add routes, then re-disposed them. Verified review-routed F-2/F-4/F-8 and the F-13 wording repair. Examined the distinct demonstrate sketches and placements against V4 and V8: F-1 tests actual Orrery input/window management, F-3 tests the pinned published system and home plus activation, and F-5 tests the fallback loader and fresh firmware boot. All three stay answered pending transcription to phase criteria, as required by doctrine:install/design-prompts/reviewing.md:182-188. No runtime verdict or new finding."
+
+[target]                   # the outbound `reviews` edge: RV-NNN ──reviews──▶ <ref>
+ref   = "SL-025"
+
+[[finding]]
+id = "F-1"
+status = "answered"
+severity = "blocker"
+title = "The fresh guest has no path from river login to a usable orrery session"
+detail = "Raised by codex. SL-025 scope objective 7 and Done when require a river login, and the design calls it the main desktop. The proposed V7 first logs into river and only then activates Home Manager from GitHub (.doctrine/slice/025/design.md:417-427). The river feature publishes the compositor session and the orrery control client, plus a user target, but does not install a window-manager launcher or ~/.config/river/init (features/compositor.nix:127-163). The live Sleipnir init illustrates the missing dependency: ~/.config/river/init:2-12,60-94 expects a stable worktree under ~/dev/orrery and falls back to argen, which Gungnir deliberately leaves off (EVD-007, features/compositor.nix:166-177). Inference: a clean guest can authenticate and start a river compositor with no usable WM, and switching Home Manager as written still does not provision it. Provide a clean-guest bootstrap that starts the pinned WM before the river witness (use the console for HM if needed), then show WM-driven input/window management and a usable terminal in V7."
+disposition = "fix-now"
+response = "Fixed in sec-verification V8 (bootstrap $HOME at <rev>, orrery at <orrery-rev>, home switch before river) and V9 (orrery aarch64 dev-tools preflight). Criterion sketch: V8 checklist item 4 passes (orrery drives keys, opens a terminal, moves focus). Placement: the Draupnir boot phase's exit criteria."
+route = "demonstrate"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Verified: river's session runs ~/.config/river/init (tracked in the $HOME repo, not the flake), which needs ~/dev/orrery/.worktrees/stable and falls back to argen (absent). sec-verification V8 now bootstraps $HOME (README § New machine, https) and orrery's stable worktree, and runs home-manager switch from the console before the first river login; checklist item 4 requires orrery to drive keys, a terminal and focus. Orrery tools on aarch64 added to risks."
+
+[[finding.turn]]
+act = "contest"
+role = "raiser"
+note = "Codex replay: design.md:458-475 now provisions init, activates HM before login, and requires the right behavioral witness. The pinned source for the WM is still absent. README.md:30-38 restores the default branch unless an explicit revision is checked out; design.md:459-460 only says to clone and create `.worktrees/stable`, without naming which dotfiles or Orrery commits to use. `jq -r .nodes.orrery.locked.rev flake.lock` gives 2da9209e, while `git rev-parse origin/stable` in Orrery gives c8c9efb6. The snapshots currently share River source ad1de751 (`git show <rev>:flake.nix`, lines 58-70), which does not pin the WM code: the tracked ~/.config/river/init:68-71,97-100 builds tools and runs scripts/session from the mutable worktree. An isolated ARM eval forced both dev-tools and River drvPaths at the locked Orrery revision. Inference: a later branch head can introduce a tools, protocol or dotfiles change after the pinned system/home were evaluated, with the first usable-session attempt being the first encounter. Bind the bootstrap instructions to the install revision for the dotfiles and a named compatible Orrery revision for the stable worktree, and preflight the actual ARM dev-tools pin."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Partly accepted. Integrated: the dotfiles are bound to the install revision (README procedure with git reset <rev>, then git restore); <orrery-rev> is named at handoff and V9 preflights github:davidlee/orrery/<orrery-rev>#packages.aarch64-linux.dev-tools. Not adopted: pinning .worktrees/stable to the flake's locked orrery (2da9209e). Verified: 2da9209e is an ancestor of stable (local ccef8547, origin c8c9efb6); the river init deliberately builds the WM from stable while river comes from the lock, the same skew Sleipnir runs. Pinning the guest to the lock would make it diverge from that design; the design states the skew."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. design.md:437,442,458-481 passes both immutable revisions to the installer; the README bootstrap resets the dotfiles to <rev>, and the stable worktree is created at the separately evaluated <orrery-rev>. The actual init uses that worktree for both dev-tools and scripts/session (~/.config/river/init:12,67-71,97-100). Independently `git merge-base --is-ancestor 2da9209e origin/stable` succeeded for c8c9efb6, and both flake.nix versions use River source ad1de751 with the same fetch hash. `nix eval --offline --no-write-lock-file --raw github:davidlee/orrery/c8c9efb6bcd836fe4cfd992dbe05a44b28633e85#packages.aarch64-linux.dev-tools.drvPath` returned /nix/store/jj5bcag0fjxg31s2hicxa1iqhazamx8l-orrery-dev-tools.drv. An independent WM revision answers the counterexample without pinning it to the flake's lock. Compatibility and runtime WM behavior are witnessed later by V8 item 4 (design.md:491-501), which remains required."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Routing only: the lock gate requires a route on severe findings; the fix stays as verified."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "demonstrate"
+response = "Fixed in sec-verification V8 (bootstrap $HOME at <rev>, orrery at <orrery-rev>, home switch before river) and V9 (orrery aarch64 dev-tools preflight). Criterion sketch: V8 checklist item 4 passes (orrery drives keys, opens a terminal, moves focus). Placement: the Draupnir boot phase's exit criteria."
+
+[[finding]]
+id = "F-2"
+status = "verified"
+severity = "blocker"
+title = "The requested RFC-001 rewrite cannot be applied through the proposed REV"
+detail = "Raised by codex. SL-025 scope objective 8 and Done when require the W7 rewrite. The design says both RFC-001 and SPEC-002 change through a REV at reconcile (.doctrine/slice/025/design.md:23-39). Doctrine's typed change path for existing targets checks the `revises` relation and accepts SPEC, PRD, REQ, ADR, POL and STD (doctrine: src/revision.rs:1086-1113); RFC provenance via `revision new --originates-from` is a separate edge (src/revision.rs:108-110,490-495). Inference from that implementation: a typed `modify --target RFC-001` row is refused. Use the approved RFC prose-update route for the roadmap and a typed REV for SPEC-002, with their respective completion evidence. Include RFC-001's dev-checkout rule (body under Current state, around l.98) in the rewrite: personal-linux selects attention.behaviour and agents.postal (features/profiles/personal-linux.nix:13,21), and those reach panopticon and postal, which bin/dev-checkouts:30-31 lists. Reword the aarch64 rule to preserve an evaluation-only automated gate while permitting the scope's required guest build; the current RFC says nothing is built, not merely that CI does not build."
+disposition = "fix-now"
+response = "Repaired in prose: sec-governance (RFC-001 direct prose edit; SPEC-002:421 via REV at /reconcile) and slice objective 8."
+route = "review"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Verified: RFCs are governance-neutral discussion records; no REV route. sec-governance: RFC-001 edited directly as prose in this slice; SPEC-002:421 via REV at /reconcile. Added the dev-checkout rule (Gungnir reaches panopticon/postal from the lock; the rule becomes 'never needs a local checkout', proven by V4) and reworded :163 (automated gate eval-only; the guest builds itself at install)."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. Revised design.md:30-44 expressly routes the RFC-001 prose to this slice and the SPEC-002 change to a typed REV; scope objective 8 preserves both. doctrine:src/relation.rs:661-687 distinguishes the writable revises target domain from RFC provenance, and `doctrine show RFC-001` calls it a discussion/roadmap record. The revised table covers both the dev-checkout requirement and the old aarch64 no-build wording. This verifies the route and obligations; actual application is later."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Routing only: the lock gate requires a route on severe findings; the fix stays as verified."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "review"
+response = "Repaired in prose: sec-governance (RFC-001 direct prose edit; SPEC-002:421 via REV at /reconcile) and slice objective 8."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Review route verified. design.md:25-44 and SL-025 objective 8 preserve the verified direct RFC prose edit and typed SPEC-002 REV route."
+
+[[finding]]
+id = "F-3"
+status = "answered"
+severity = "major"
+title = "The published system and home are not both evaluated before the installer handoff"
+detail = "Raised by codex. V1–V3 evaluate with `local_override`, which always replaces agents and emacs with checkout paths and may overlay panopticon, quotient, postal and others (justfile:13-14,24-27,73-77,182-188; bin/dev-checkouts:30-31,95). V4 forces only the system toplevel, and V7 declares success at the river login with Home Manager afterwards (.doctrine/slice/025/design.md:395-401,424-431). EVD-007 used a scratch flake and a zmux override and turned all of media.spotify off, so it cannot fill this gap. The current root and agents locks have no local path/file nodes, but the root's consumed `agents/zmux` is a follow (flake.nix:17,117-121), so the published agents commit must be re-locked at the root. Inference: clean gates can certify a local home while the GitHub home consumes stale pins or hits a dependency fetched only on a fresh machine. Evaluate both raw drvPaths from the same immutable GitHub revision, without local overrides, with fetch prerequisites surfaced before handoff. Use that revision for both install and HM and require successful HM activation as part of V7."
+disposition = "fix-now"
+response = "Fixed in sec-verification V4. Criterion sketch: system and home drvPaths evaluate from github:davidlee/nix-config/<rev>?dir=flakes with no --override-input; install and home switch use the same <rev>; V8 checklist item 3 (home activation) passes. Placement: the phase that pushes, before the Draupnir handoff; item 3 in the boot phase."
+route = "demonstrate"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Verified: just drvs/gate use local_override. New V4 evaluates both system and home drvPaths from the pushed GitHub revision with no overrides; the install and home switch use that same pinned <rev>; home activation is boot checklist item 3. Prose states V2 certifies the shared fixes, not the published closure."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. Revised design.md:407-409,421,427-431 requires both published drvPaths, with no overrides, before handoff. design.md:454,461 and checklist item 3 at :471 join install and HM activation to the same explicit revision. SL-025 objectives 6–7 carry those obligations. V4 remains an unrun implementation check."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Routing only: the lock gate requires a route on severe findings; the fix stays as verified."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "demonstrate"
+response = "Fixed in sec-verification V4. Criterion sketch: system and home drvPaths evaluate from github:davidlee/nix-config/<rev>?dir=flakes with no --override-input; install and home switch use the same <rev>; V8 checklist item 3 (home activation) passes. Placement: the phase that pushes, before the Draupnir handoff; item 3 in the boot phase."
+
+[[finding]]
+id = "F-4"
+status = "verified"
+severity = "major"
+title = "The zmux exception has no before-and-after witness"
+detail = "Raised by codex. The design takes the V2 baseline only after the lock commit and asserts that commit moves only zmux's own derivations (.doctrine/slice/025/design.md:283-287,362-386). Local `git diff 16e06e95..8f0d672 -- flake.nix` confirms the source edit adds one system, but agents/flake.nix:35-40 passes both zmx derivations and the interpolated `${zmux}/harness` flake source path into jailed agents; agents/jailed-agents.nix:541 uses it. The root receives zmux by advancing the agents input, which may also bring other agents source or lock changes (flake.nix:17,117-121). Inference: the exception can move dependent wrappers and closures, and a post-bump snapshot cannot detect unrelated drift inside the bump. Capture pre- and post-bump existing-host measurements with the actual locked input graph, account for transitive differences attributable to zmux, then use the post-bump snapshot for V2. Record that V2 compares the normalized develop-tree gate, whose system/Darwin fields and source paths are deliberately substituted (justfile:165-188), so a green V2 does not certify the published closure."
+disposition = "fix-now"
+response = "Repaired in prose: sec-shared-fixes and V2a (bump done, a76af15a/59fabe2c; lock witness: agents/zmux = 1c0cd76 contains 8f0d672; which closure each check measures)."
+route = "review"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "V2 split: V2a measures just drvs before and after the zmux bump, accepting only zmux-attributable lines (zmx, zmx-new, jailed agents via ${zmux}/harness) and checking the agents bump brings no other source; V2b baselines after the bump."
+
+[[finding.turn]]
+act = "contest"
+role = "raiser"
+note = "Codex replay: V2a/V2b and the agents-source check are added (design.md:389-419), but design.md:381-384 still tells the implementer to update `zmux` in the root and claims nothing else moves. flake.nix:17,117-121 explicitly says that the root follows `agents/zmux` and to update `agents` at the root after the subflake change. `just drvs` substitutes the local `agents` tree (justfile:13-14,24-27,182-188), so V2a can exercise the local new zmux without proving the root's pinned graph moved at all. Inference: V2a can pass and baseline the wrong published pin; a source diff of the agents input would even be empty. Specify the published agents lock commit, re-lock the root `agents` input, assert the resolved root `agents/zmux` is 8f0d672 and record which closure changes are transitive. Use lock-based before/after evidence alongside the normalized local gate and remove the own-derivations-only claim."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted. sec-shared-fixes now gives the three-step bump (agents lock commit, push with the user's go-ahead, root nix flake update agents) and drops the own-derivations-only claim. V2a adds a lock witness (root resolves agents/zmux to 8f0d672 and agents to the step-1 commit), lists other agents commits carried, and states that the lock witness, not the local-tree drv diff, proves the published pin."
+
+[[finding.turn]]
+act = "contest"
+role = "raiser"
+note = "Codex replay: design.md:381-398 now uses the correct push/relock order and V2a at :434 requires an exact agents/zmux lock relationship. The remaining gap is derivation attribution across the published update. V2a still measures only `just drvs`; that recipe overrides agents with the same in-tree checkout on both sides (justfile:13-14,24-27,182-188). The new acceptance text also allows changes attributable to any carried agents commit, although design.md:403-406 names the zmux bump as the only existing-host exception. On HEAD 54efa18c, `git log 2081c528..HEAD -- agents` returned 84455506 and eb8eb0ca, and the scoped diff includes agents/gateway.nix. Read-only Nix evaluation of `(a.lib.x86_64-linux.mkJailedAgents {}).piGatewayModels.drvPath` on locked agents vs the local agents input returned hwzhmjay… vs 3lvsx0cd… with both resolving zmux at the same full 16e06e95 revision. This is a concrete non-zmux derivation delta at the input level (agents/jailed-agents.nix:164,231-237,787-789). Inference: a before/after local gate can hide that change because it sees the checkout on both sides, while the root lock comparison only certifies the revision IDs. Keep the lock witness. Either isolate the published agents bump to zmux, or get explicit scope agreement for the carried changes and account for them with normalized existing-host evaluations against the old/new committed lock graphs without the agents override."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Observation accepted, remaining prescription contested on evidence. Verified: run, home-switch and darwin-switch all pass local_override (justfile:141,153,239), so Sleipnir and Draupnir deploy agents from the in-tree checkout and never consume the root lock's agents pin. The local before/after gate is therefore the correct measure of their deployed derivations, and the carried agents commits (84455506, eb8eb0ca) are already deployed through the override; the piGatewayModels delta you measured is locked-vs-local, a closure no existing host deploys. The pin's only override-free consumer is a GitHub install (Gungnir), certified by V4 from the pushed revision. Integrated: V8/V2a text now states which closure each check measures, keeps the lock witness, lists carried agents commits in phase notes, and expects the local drv diff to be empty or zmux-only. Not adopted: isolating the published bump to zmux, or evaluating existing hosts against old/new committed lock graphs without the override: that certifies a configuration nothing deploys."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex for the documented Sleipnir and Draupnir deployment derivations. justfile:14,27,141,146-153,235-239 passes the in-tree agents override on the existing-host build/switch paths, and run.sh:7-15 forwards the arguments. The normalized drv gate uses that same override (justfile:165-188). The prior locked-vs-local piGatewayModels delta therefore does not falsify the invariant for those paths. Revised V2a at design.md:437 requires pre/post local measurements with empty or zmux-only changes, separately checks the published relationship, and hands a post-bump baseline to V2b; V4 at :440 covers both published Gungnir evaluations. Independent lock readback: 59fabe2c updates only root lock nodes agents and zmux. `git diff --stat 09c9bf63 59ee6798 -- agents` shows only agents/flake.lock in the actual published range, and both root and subflake resolve 1c0cd76. `git merge-base --is-ancestor 8f0d672 1c0cd76` succeeds, and read-only Nix evaluation of the published 1c0cd76 ARM output returned drvPaths for zmx and zmx-new. This verifies the design of the gate and the candidate pin, not a run of the staged drv gate or the guest install. The added broad claim about override-free consumers is reviewed separately."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Routing only: the lock gate requires a route on severe findings; the fix stays as verified."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "review"
+response = "Repaired in prose: sec-shared-fixes and V2a (bump done, a76af15a/59fabe2c; lock witness: agents/zmux = 1c0cd76 contains 8f0d672; which closure each check measures)."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Review route verified. design.md:393-401,410-414,439,449-459 names the actual lock transition and the local deployment proof boundary. The revised scope objective 6 explicitly uses the V2a lock witness for the completed bump and retains the subsequent drv comparison for shared fixes."
+
+[[finding]]
+id = "F-5"
+status = "answered"
+severity = "major"
+title = "The QEMU install produces no demonstrated disk handoff to Apple Virtualization"
+detail = "Raised by codex. SL-025 scope objective 2 says one disk boots under either backend; the design calls QEMU proven and V7 follows EVD-006, whose disk was qcow2 (.doctrine/slice/025/design.md:106-108,410-423; EVD-006). UTM's Apple drive import accepts raw images only, and graphical Linux guests on the Apple backend need its UEFI boot mode (https://docs.getutm.app/settings-apple/drive/ and https://docs.getutm.app/settings-apple/boot/). By-label mounts and BOOTAA64.EFI cover the guest contents, not the image format or firmware settings. Inference: copying the V7 disk as produced by the cited process can fail before NixOS runs. Specify a raw QEMU drive or a stopped-VM conversion for the later copy, plus Apple UEFI prerequisites. At V7 detach the ISO and verify the installer wrote EFI/BOOT/BOOTAA64.EFI and that the disk boots with fresh EFI variables; the `graceful` setting can suppress ESP discovery errors (pinned nixpkgs systemd-boot.nix:406-418), and an ordinary reboot with existing VM firmware state does not isolate the portability claim. Keep Apple boot and virtiofs explicitly unproven until the scoped follow-up."
+disposition = "fix-now"
+response = "Fixed in sec-machine (raw disk, no graceful) and V8. Criterion sketch: BOOTAA64.EFI exists after install; with the ISO detached the disk boots; a new VM with fresh firmware variables boots the same raw disk. Apple backend explicitly unproven. Placement: the Draupnir boot phase's exit criteria."
+route = "demonstrate"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Disk is raw (Apple import needs raw); BOOTAA64.EFI existence checked after install; ISO detached; a new VM with fresh firmware variables boots the same disk (checklist 1-2). Dropped systemd-boot.graceful. Apple backend boot and virtiofs stated as unproven, deferred to the M5 follow-up."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. SL-025 objective 2 and design.md:154-163,446-469 specify a raw image, Apple UEFI prerequisites, no graceful masking of ESP failure, a BOOTAA64.EFI check, an ISO-detached boot, and a fresh-firmware QEMU repeat. UTM Apple drive/boot references from F-5 support the chosen image/firmware envelope. design.md:478-482 explicitly defers Apple boot and virtiofs to the M5 follow-up. This verifies the test design, with both runtime paths still unrun."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Routing only: the lock gate requires a route on severe findings; the fix stays as verified."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "demonstrate"
+response = "Fixed in sec-machine (raw disk, no graceful) and V8. Criterion sketch: BOOTAA64.EFI exists after install; with the ISO detached the disk boots; a new VM with fresh firmware variables boots the same raw disk. Apple backend explicitly unproven. Placement: the Draupnir boot phase's exit criteria."
+
+[[finding]]
+id = "F-6"
+status = "verified"
+severity = "minor"
+title = "V5 names a selection output the flake does not export"
+detail = "Raised by codex. V5 expects `selections.Gungnir.off` and the projected classes (.doctrine/slice/025/design.md:399). `selections` is local to hosts.nix:67-69 and the published outputs at hosts.nix:281-308 do not include it. `nix eval --offline --no-write-lock-file --json .#selections.Sleipnir.on` returned that the flake provides no such attribute. I invoked the actual resolver with the design's Gungnir module inline, aarch64-linux and both classes. It returned all six V5 expected exclusions and both projected compositor modules without a prerequisite refusal. Turn that private resolver invocation into the one-off V5 procedure, or inspect the evaluated factories; no public output is needed."
+disposition = "fix-now"
+response = "Accepted: selections is not exported. V5 now invokes the resolver (import ./features.nix lib) on hosts/Gungnir/features.nix for aarch64-linux, nixos + homeManager."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted: selections is not exported. V5 now invokes the resolver (import ./features.nix lib) on hosts/Gungnir/features.nix for aarch64-linux, nixos + homeManager."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. design.md:422 now calls the private resolver directly with the proposed host module, architecture and both classes; features.nix:189-195 checks prerequisites and exposes off and projected modules there. The first-round inline evaluation using the same selection returned all six named off entries and projected both compositors. Revised V6 at :423 checks the exposed system session names separately. No flake export is assumed."
+
+[[finding]]
+id = "F-7"
+status = "verified"
+severity = "minor"
+title = "The gate exercises probe fixtures and never forces the new live row"
+detail = "Raised by codex. V3 says `checks.workarounds` validates the new wl-clicker probe (.doctrine/slice/025/design.md:345-360,397). The check invokes `probes-test.nix` with fixtures and never reads `flake.workaroundProbes` (workarounds/probes.nix:97-117; workarounds/probes-test.nix:32-51,111-126). The manual signal is supported, but the live row's attr lookup runs only when its storePath is forced (workarounds/probes.nix:82-95). Inference: the gate can be green with a bad pin, attr or metadata row, leaving the updater as the first consumer to fail. Force the actual `wl-clicker` row through the existing `workaroundProbes` output and check system, issue, signal and null storePath. Also check `lib.getName` matches the skip and that the evaluated guest package list actually omits the package."
+disposition = "fix-now"
+response = "Accepted: checks.workarounds uses fixtures. New V7 forces the live wl-clicker row via .#workaroundProbes (system, issue, signal manual, storePath null), checks lib.getName matches, and that Gungnir's systemPackages omit it while Sleipnir's keep it."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted: checks.workarounds uses fixtures. New V7 forces the live wl-clicker row via .#workaroundProbes (system, issue, signal manual, storePath null), checks lib.getName matches, and that Gungnir's systemPackages omit it while Sleipnir's keep it."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. Revised design.md:424,433-437 adds a distinct live-registry check which forces the real candidate's storePath and checks effective package presence on both systems. `nix eval --offline --no-write-lock-file --json .#workaroundProbes --apply 'ps: map (p: p.storePath) ps'` forced the 12 existing rows successfully, including null for the existing manual rows. workarounds/probes.nix:82-100 shows that this projection forces validation/lookup; the Gungnir row and package delta are future implementation evidence."
+
+[[finding]]
+id = "F-8"
+status = "verified"
+severity = "major"
+title = "The sway contingency silently relaxes the mandatory river exit"
+detail = "Raised by codex. SL-025 scope objective 7 and its Done when explicitly require booting to river on Draupnir. The risk handling in .doctrine/slice/025/design.md:201-204 instead counts a sway login as a passing boot check and moves river to a follow-up, while V6 and V7 still require default river and an actual river login (design.md:400-401). This allows a clean system/greeter with an unusable default session to be reported as shipped. Keep sway as installation recovery or diagnostic evidence and leave V7 open unless river passes or the user explicitly approves a changed exit."
+disposition = "fix-now"
+response = "Repaired in prose: sec-risks and V8 make river with orrery the exit; sway is recovery only."
+route = "review"
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted: the risk row contradicted the exit. River is now the exit criterion; sway is recovery/diagnosis only; V8 stays open unless river passes or the user changes the exit."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. The revised risk row (design.md:214) keeps V8 open when river fails; checklist item 4 at :472-475 specifically requires orrery-driven terminal launch and focus movement; SL-025 objective 7 explicitly reserves sway for recovery. A sway-only login cannot satisfy these criteria."
+
+[[finding.turn]]
+act = "reopen"
+role = "raiser"
+note = "Routing only: the lock gate requires a route on severe findings; the fix stays as verified."
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+route = "review"
+response = "Repaired in prose: sec-risks and V8 make river with orrery the exit; sway is recovery only."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Review route verified. design.md:214,502-512 and SL-025 objective 7 require River with Orrery driving the session and reserve Sway for recovery."
+
+[[finding]]
+id = "F-9"
+status = "verified"
+severity = "minor"
+title = "Gungnir selects nudge but provisions neither its source tree nor its session action"
+detail = "Raised by codex. `personal-linux` defaults `attention.nudge` on (features/profiles/personal-linux.nix:14), and evaluating the proposed selection with features.nix projected `features/attention.nix:15 (attention.nudge#homeManager)`. Its timer runs every ten minutes and executes a live `~/flakes/features/attention/nudge/main.nu` (features/attention.nix:8-9,22-36). The GitHub install and HM activation never populate that checkout (.doctrine/slice/025/design.md:424-427). Even a clone leaves the nudge click action pointing at `~/.config/umbriel/scripts/raise-cycle-or-spawn` (features/attention/nudge/nudge.nu:19,35,47), while the selected sessions are river and sway. Inference: the timer fails on a clean guest, or its notification action fails if someone manually clones the source. Use a plain host override to leave nudge off until its session and source preconditions are designed, or explicitly provision and smoke-test both prerequisites."
+disposition = "follow-up"
+response = "User chose to keep nudge on Gungnir (2026-12-22). The source-tree half is resolved by the F-1 $HOME bootstrap (~/flakes exists before first login). The umbriel-only click action fails under river on Sleipnir too, so it is tracked as ISS-033, not fixed per host."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "follow-up"
+response = "User chose to keep nudge on Gungnir (2026-12-22). The source-tree half is resolved by the F-1 $HOME bootstrap (~/flakes exists before first login). The umbriel-only click action fails under river on Sleipnir too, so it is tracked as ISS-033, not fixed per host."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified the follow-up disposition at design level by codex. design.md:284-287,458-462 provisions the checkout from which `features/attention.nix:26` launches the timer script and explicitly records the retained Umbriel action limitation. `git ls-files ../.config/river/init` confirms the bootstrap includes the tracked River init; README.md:27-39 restores the tracked home tree. `doctrine show ISS-033` identifies River and Sway, names the script action and owns its correction. Runtime timer behavior remains untested."
+
+[[finding]]
+id = "F-10"
+status = "verified"
+severity = "minor"
+title = "The revised verification sequence schedules the guest boot before its published revision exists"
+detail = "Raised by codex. In the revised sequence diagram, design.md:405 lists V8 among the local one-off checks before the push at :406 and before the V4 published-revision check at :407. The revised evidence table and handoff define V7 as the live probe evaluation and V8 as the Draupnir boot (design.md:424-425,433-437,439-461). Inference: following the diagram literally leaves V7 unscheduled and puts V8 before the revision its install and HM commands consume. Schedule V5–V7 as pre-push evaluations in the diagram and label only the post-V4 Draupnir sequence V8."
+disposition = "fix-now"
+response = "Accepted. The diagram now runs V5, V6, V7 and V9 before the push, and V8 (the Draupnir boot) only after V4 on the pushed revision."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted. The diagram now runs V5, V6, V7 and V9 before the push, and V8 (the Draupnir boot) only after V4 on the pushed revision."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level by codex. The diagram at design.md:418-426 now schedules V5, V6, V7 and the new independently pinned Orrery V9 before the push, V4 against the pushed revision after the push, and the Draupnir installation after V4. The table and the V8 procedure agree with the order (design.md:437-442,456-481)."
+
+[[finding]]
+id = "F-11"
+status = "verified"
+severity = "minor"
+title = "The revised deployment explanation omits the installed agents registry"
+detail = "Raised by codex. The paragraph added at design.md:447-453 says the published pin's only consumer is a GitHub install. The `just` overrides do apply during build/switch, but features/agents.nix:5-20 publishes the root source as a path registry target for later `nix shell/run/build agents#…` calls. hosts.nix:282-304 consumes root `inputs.agents` or the `llm-agents` follow for those outputs. A read-only eval of Sleipnir's registry target while passing the agents path override returned `/nix/store/1zvgh6d58xkzi46kv4vc7yqiyhn0wiyd-source/flakes`. Independently evaluating that target without overrides returned `agents=59ee6798…`, `zmux=1c0cd76…`, and a `legacyPackages.x86_64-linux.codex.drvPath`. Inference: a normal registry invocation on an existing host can re-enter the committed graph, so the local switch gate cannot be described as covering every existing-host consumer. Scope the local-override claim to the build/switch recipes and state the registry boundary. This evidence does not establish that a registry package changed across the actual bump."
+disposition = "fix-now"
+response = "Accepted. Verified features/agents.nix:5-20 publishes the agents registry against the root source. Verification now scopes the local-override claim to the run/home-switch/darwin-switch recipes and names both committed-pin consumers: the GitHub install (V4) and the agents registry alias, which follows the lock as it does today and is not measured across a bump."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted. Verified features/agents.nix:5-20 publishes the agents registry against the root source. Verification now scopes the local-override claim to the run/home-switch/darwin-switch recipes and names both committed-pin consumers: the GitHub install (V4) and the agents registry alias, which follows the lock as it does today and is not measured across a bump."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified at design level. design.md:448-458 now distinguishes the existing-host build/switch recipes' local override from later registry lookup through the committed root flake, and states that V2/V4 do not measure that lookup across the bump. This matches features/agents.nix:5-20 (the NixOS registry target is inputs.self.outPath), hosts.nix:282-304 (the registry's exported packages), and the prior read-only registry evaluation in this finding."
+
+[[finding]]
+id = "F-12"
+status = "verified"
+severity = "minor"
+title = "The new zmux witness accepts a revision outside the scope's exact pin"
+detail = "Raised by codex. SL-025 objective 5 still says the lock bump is to `8f0d672` (slice-025.md:44-47). The amended design accepts descendants (design.md:393-397,437), and the actual root and subflake resolve `1c0cd76`. `git merge-base --is-ancestor 8f0d672 1c0cd76` succeeded and no-write evaluation of the published revision returned both ARM zmx and zmx-new drvPaths. Inference: the intended candidate meets the platform requirement yet cannot meet the literal exact-pin objective. Align the scope with the selected immutable revision or an explicit compatible-descendant rule, and record the resolved revision alongside the ancestry and ARM output evidence. Ancestry alone cannot rule out a subsequent removal of ARM support."
+disposition = "fix-now"
+response = "Accepted. slice-025.md objective 5 now requires a revision containing 8f0d672 and records the completed bump (1c0cd76; a76af15a, 59fabe2c)."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted. slice-025.md objective 5 now requires a revision containing 8f0d672 and records the completed bump (1c0cd76; a76af15a, 59fabe2c)."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified. slice-025.md:44-48 now accepts a revision containing 8f0d672 and records the actual immutable candidate 1c0cd76, consistent with design.md:393-401,438. Current root and agents locks, and the agents lock read from published input commit 59ee6798 with `git show`, all resolve 1c0cd76. `git merge-base --is-ancestor 8f0d672 1c0cd76` succeeded. A fresh no-write evaluation of the published candidate's aarch64-linux zmx and zmx-new drvPaths succeeded. No build was run."
+
+[[finding]]
+id = "F-13"
+status = "verified"
+severity = "minor"
+title = "The revised V2a drops the measurement still required by the scope"
+detail = "Raised by codex. Revision 53 replaces V2a's pre/post drv comparison with a lock witness and explicitly says no pre-bump snapshot is needed (design.md:420-423,438). The Verification lead-in still promises a before-and-after measurement (design.md:410-413), and SL-025 objective 6 still says the zmux bump is measured separately (slice-025.md:49-52). `git diff --stat a76af15a^..59fabe2c -- .` shows only the two lock files, which supports narrow source attribution. Inference: that evidence checks the input change but yields no before/after derivation result, so the revised table can pass while the promised measurement remains missing. Either reproduce normalized snapshots from the preserved pre- and post-bump commits with matching checkout overrides, or explicitly reconcile the scope and Verification lead-in to the lock/source witness and record the accepted change to the proof obligation."
+disposition = "fix-now"
+response = "Accepted: stale siblings of the V2a change. Verification's introduction and slice-025.md objective 6 now say the bump is witnessed by the V2a lock check, not a before/after drv measurement."
+
+[[finding.turn]]
+act = "raise"
+role = "raiser"
+
+[[finding.turn]]
+act = "dispose"
+role = "responder"
+disposition = "fix-now"
+response = "Accepted: stale siblings of the V2a change. Verification's introduction and slice-025.md objective 6 now say the bump is witnessed by the V2a lock check, not a before/after drv measurement."
+
+[[finding.turn]]
+act = "verify"
+role = "raiser"
+note = "Verified. design.md:410-414,421-424,439-440 and slice-025.md:49-52 now agree: the lock witnesses the completed zmux bump, and only the subsequent shared fixes use the before/after drv comparison."
+
+# Findings are append-only `[[finding]]` tables, added by `review raise`.
+# Empty here at creation — a fresh review is Active, awaiting the raiser.

@@ -1,0 +1,42 @@
+memory_uid = "mem_01a29d96a2d673c0b41e0b1555c9db52"
+memory_key = "mem.fact.flakes.deploy-local-override"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "Deploys read the in-tree agents; GitHub installs read the lock"
+summary = "Deploy recipes build agents from the in-tree checkout; only GitHub installs and the agents registry read the committed agents pin"
+created = "2026-12-22"
+updated = "2026-12-22"
+
+[scope]
+paths = ["justfile", "flake.lock", "agents/"]
+globs = []
+commands = []
+tags = []
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "fb2755170f847dbf9539acfc56b3063cad9962e9"
+ref_name = "refs/heads/main"
+checkout_state_id = "215b0dd2b51c80e3b6ea0b0dac78cb642c3e78b8d0fba8e7b661992ca20949a9"
+base_commit = "59fabe2c81b5116f28e7ab7d2684a0d1693cfdf1"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "high"
+
+[ranking]
+severity = "none"
+weight = 0
+

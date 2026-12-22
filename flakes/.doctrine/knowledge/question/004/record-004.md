@@ -42,3 +42,25 @@ Parked until the user provisions an M5 (the work Mac). Resume there.
 - **Flake work** (IMP-072): the aarch64 evaluation blockers in EVD-005.
 - **Drift:** RFC-001 W7 still specifies a headless, SSH-only guest with a
   `headless` profile. Revise it when this settles.
+
+
+
+## Feature selection (2026-12-22, from the user)
+
+Keep it close to Sleipnir: the `workstation` and `personal-linux`
+profiles stay. Drop games and the creative apps: `games.*`, `audio.daw`,
+`graphics.{paint,modelling,cad}`. Also drop the parts tied to hardware
+that do not apply in a guest (agent inference, not stated by the user):
+`virt.{capsule,qemu}` (KVM), the `hardware.*` peripherals, `audio.alarm`,
+`bootvine`, and the bare-metal parts of `workstation`.
+
+
+
+## More answers (2026-12-22, from the user)
+
+- **Host name:** Gungnir (`hosts/Gungnir`; also the guest hostname).
+- **argen:** not required in the guest.
+- **DNS:** undecided, probably ControlD (POL-001 treats the profile ids
+  as Private; see DEC-029, IMP-002).
+- **zmux:** `aarch64-linux` declared in `davidlee/zmux` `8f0d672`, pushed
+  2026-12-22. Evaluates; not yet built on an aarch64 host.

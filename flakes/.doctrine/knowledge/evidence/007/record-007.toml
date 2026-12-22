@@ -1,0 +1,29 @@
+schema = "doctrine.knowledge"
+version = 1
+
+id = 7
+slug = "nixosvm-eval-reprobe"
+title = "nixosvm aarch64-linux evaluation re-probe: full blocker list (2026-12-22)"
+record_kind = "evidence"
+status = "captured"
+created = "2026-12-22"
+updated = "2026-12-22"
+tags = []
+
+[facet]                         # every field typed; seeded empty (captured later)
+datum = "Throwaway aarch64-linux nixosvm host (workstation + personal-linux; niri, umbriel, river; snooze off) in a scratch flake copy. System toplevel evaluates after: smolvm overlay added (virt.sandbox depends on Sleipnir host overlay), wl-clicker dropped (broken), canTouchEfiVariables forced false (base sets true) — with satan.* and goad still ON. Home evaluates after: satan.* and attention.goad off (satan-attrd has no aarch64-linux packages), discord dropped, media.spotify off, zmux overridden with aarch64-linux added to systems. Nothing further behind zmux. argen has no aarch64-linux packages. Evaluation only; nothing built."
+provenance = "experiment"
+confidence = "high"
+
+[evidence]                      # free-text citations (supports / contradicts / notes)
+supports    = []
+contradicts = []
+notes       = []
+
+[relationships]                 # verb-written edges (set by doctrine supersede)
+supersedes    = []   # record ids this one replaces (set by doctrine supersede)
+superseded_by = []   # set on superseded predecessor (verb-written)
+
+[[relation]]
+label = "supports"
+target = "QUE-004"

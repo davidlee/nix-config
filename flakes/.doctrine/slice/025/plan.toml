@@ -1,0 +1,136 @@
+# Implementation plan for SL-025 — the authored, durable phase plan.
+#
+# This is the single source of each phase's objective, criteria, verification,
+# and links. Runtime status lives separately under .doctrine/state/ (phase
+# tracking) — never record progress here. Hand-edit freely: the tool reads this
+# file but does not rewrite it.
+schema  = "doctrine.plan.overview"
+version = 1
+slice   = "SL-025"
+
+# Canonical spec/requirement links — cite ids, never restate what they say. The
+# plan reader does not model these yet, so nothing downstream consumes them.
+[specs]
+primary       = []
+collaborators = []
+
+[requirements]
+targets      = []
+dependencies = []
+
+# One [[phase]] per ordered phase, in execution order — the authored array order
+# IS the order; never sort by id. Ids are PHASE-NN (zero-padded), immutable and
+# never reused once authored — edits append, they never renumber, so the id
+# sequence goes non-monotonic after a split and that is expected. Criterion ids
+# are local to their phase, bare, and equally immutable
+# (`lib:reference/glossary.md` § reference forms). The prefix is
+# the only mode marker; there is no mode field. Reference a criterion from
+# another phase phase-qualified (PHASE-03/EX-8) — bare EX-8 is ambiguous.
+[[phase]]
+id        = "PHASE-01"
+name      = "Shared fixes under the drv gate"
+objective = "Land the four shared fixes Gungnir needs (DEC-016 smolvm overlay into virt.sandbox; DEC-019 canTouchEfiVariables mkDefault; DEC-132 available for discord, spotify, wl-clicker; the wl-clicker probe and its chore) with Sleipnir's and Draupnir's derivations unchanged. No Gungnir host yet, so the drv diff must be empty."
+entrance_criteria = [
+  { id = "EN-1", text = "SL-025 design is locked and the plan is approved; slice status `ready`." },
+  { id = "EN-2", text = "V2a lock witness recorded in the phase sheet: the root lock's `agents` node resolves zmux to a rev with `8f0d672` as ancestor (`1c0cd76`), and `agents` is locked at `59ee6798` or later containing `a76af15a`." },
+  { id = "EN-3", text = "Baseline `just drvs > post-zmux` taken from the tree at `59fabe2c` (or the commit that lands the SL-025 records, which touches no .nix file) before any .nix edit, stored in the scratchpad and its path recorded in the phase sheet." },
+  { id = "EN-4", text = "`just gate` green on the baseline tree, or each failure named in the phase sheet before work starts." },
+]
+exit_criteria = [
+  { id = "EX-1", text = "`features/virt.nix` `virt.sandbox` sets `nixpkgs.overlays = [inputs.self.overlays.smolvm]`; `hosts/Sleipnir/config.nix` no longer lists `smolvm` (DEC-016)." },
+  { id = "EX-2", text = "`modules/nixos/boot.nix` sets `efi.canTouchEfiVariables = lib.mkDefault true` (DEC-019)." },
+  { id = "EX-3", text = "`comms.chat`, `media.spotify` and the `desktop.core` system list in `wayland_packages.nix` go through `available`, in place, item order unchanged (DEC-132)." },
+  { id = "EX-4", text = "`features/platform-skips.nix` has `aarch64-linux = [\"wl-clicker\"]` with a header-comment line; `workarounds/default.nix` has the wl-clicker probe (`system = \"aarch64-linux\"`, `signal = \"manual\"`, `sites`, `issue` naming a new backlog chore created with `doctrine backlog`)." },
+  { id = "EX-5", text = "V2b, first half: `just drvs` after the fixes is byte-identical to `post-zmux` (no Gungnir yet, so no added lines). Any difference is a defect to fix, not to explain away." },
+  { id = "EX-6", text = "V3: `just gate` green." },
+  { id = "EX-7", text = "One commit (conventional, explicit paths) holding exactly the shared fixes and the chore record." },
+]
+verification = [
+  { id = "VT-1", expects = "virt.sandbox carries the smolvm overlay itself", test_file = "features/virt.nix", keywords = ["inputs.self.overlays.smolvm"], waived = false },
+  { id = "VT-2", expects = "the base states a default; machines state the fact", test_file = "modules/nixos/boot.nix", keywords = ["canTouchEfiVariables = lib.mkDefault true"], waived = false },
+  { id = "VT-3", expects = "wayland_packages imports available and filters the system list", test_file = "features/desktop/core/wayland_packages.nix", keywords = ["available.nix", "available pkgs"], waived = false },
+  { id = "VT-4", expects = "aarch64-linux skip list names wl-clicker", test_file = "features/platform-skips.nix", keywords = ["aarch64-linux", "wl-clicker"], waived = false },
+  { id = "VT-5", expects = "the probe row exists with the manual signal (schema checked by probes-test.nix under `just gate`)", test_file = "workarounds/default.nix", keywords = ["\"wl-clicker\"", "aarch64-linux", "signal = \"manual\""], waived = false },
+  { id = "VA-1", expects = "EX-5: `diff post-zmux after-fixes` is empty; output recorded in the phase sheet" },
+  { id = "VA-2", expects = "V7, first half: `nix eval .#workaroundProbes` shows the wl-clicker row with `system = \"aarch64-linux\"`, its `issue`, `signal = \"manual\"`, `storePath = null`; `lib.getName pkgs.wl-clicker == \"wl-clicker\"` on aarch64-linux nixpkgs" },
+]
+specs = []
+requirements = []
+
+[[phase]]
+id        = "PHASE-02"
+name      = "Gungnir host"
+objective = "Add hosts/Gungnir/{meta,features,config,machine,home}.nix per the design so Gungnir's system and home evaluate for aarch64-linux beside Sleipnir and Draupnir, which stay unchanged; prove the selection, sessions and package omission by one-off evaluation."
+entrance_criteria = [
+  { id = "EN-1", text = "PHASE-01 complete; its `after-fixes` drv snapshot is the baseline for this phase." },
+]
+exit_criteria = [
+  { id = "EX-1", text = "The five host files exist as in design § The Gungnir host, § Machine and § Selection, staged with `git add -N` so the flake sees them; `hosts.nix` unchanged." },
+  { id = "EX-2", text = "Each `feature.satan.*` line in `features.nix` is kept only if evaluation shows it is needed (design § Selection, last paragraph); the finding is recorded in the phase sheet." },
+  { id = "EX-3", text = "V1: `just drvs` prints system and home drvPaths for Gungnir." },
+  { id = "EX-4", text = "V2b, second half: `diff after-fixes after-host` shows only added Gungnir lines; every Sleipnir and Draupnir line identical." },
+  { id = "EX-5", text = "Any `media.spotify` client (or other package) that fails aarch64-linux evaluation joins the DEC-132 filter in its feature, in place, and EX-4 is re-run; each addition recorded." },
+  { id = "EX-6", text = "V3: `just gate` green." },
+  { id = "EX-7", text = "README host listing names Gungnir, if the README lists hosts (design § Code impact)." },
+  { id = "EX-8", text = "One commit (conventional, explicit paths) holding the host and any EX-5/EX-7 edits." },
+]
+verification = [
+  { id = "VT-1", expects = "meta declares an aarch64-linux nixos host with a home", test_file = "hosts/Gungnir/meta.nix", keywords = ["aarch64-linux", "kind = \"nixos\"", "home = true"], waived = false },
+  { id = "VT-2", expects = "machine is hardware-free: labels, no EFI variables, both UTM share types, guest agents", test_file = "hosts/Gungnir/machine.nix", keywords = ["canTouchEfiVariables = false", "by-label/nixos", "by-label/boot", "virtiofs", "9p", "zramSwap", "spice-vdagentd", "qemuGuest"], waived = false },
+  { id = "VT-3", expects = "features imports both profiles and turns snooze and goad off", test_file = "hosts/Gungnir/features.nix", keywords = ["profiles/workstation.nix", "profiles/personal-linux.nix", "snooze.enable = false", "goad.enable = false"], waived = false },
+  { id = "VT-4", expects = "config defaults the session to river", test_file = "hosts/Gungnir/config.nix", keywords = ["defaultSession = \"river\"", "../../modules/nixos"], waived = false },
+  { id = "VA-1", expects = "EX-4: drv diff output recorded in the phase sheet" },
+  { id = "VA-2", expects = "V5: the resolver over hosts/Gungnir/features.nix (aarch64-linux; classes nixos + homeManager) reports `off` containing games.steam, audio.daw, graphics.paint, satan.attrd, attention.goad, session.snooze, and no prerequisite refusal" },
+  { id = "VA-3", expects = "V6: `nixosConfigurations.Gungnir.config.services.displayManager`: `sessionData.sessionNames == [\"river\" \"sway\"]`, `defaultSession == \"river\"`" },
+  { id = "VA-4", expects = "V7, second half: Gungnir's `environment.systemPackages` omits wl-clicker; Sleipnir's still has it" },
+]
+specs = []
+requirements = []
+
+[[phase]]
+id        = "PHASE-03"
+name      = "Governance, publish, handoff"
+objective = "Revise RFC-001 to the graphical guest (prose edit), raise the REV for SPEC-002:421-422, push the revision the install will use, prove it evaluates from GitHub with no overrides (V4), preflight orrery's aarch64 tools (V9), and hand the user the Draupnir install steps with both revisions."
+entrance_criteria = [
+  { id = "EN-1", text = "PHASE-02 complete." },
+  { id = "EN-2", text = "The user has given the go-ahead to push nix-config (asked at this phase, not assumed)." },
+]
+exit_criteria = [
+  { id = "EX-1", text = "RFC-001 lines listed in design § Governance revisions (W7 at :13 and :199, :16, :92-99, :117, :163) are revised as prose; DEC-042/DEC-044 untouched." },
+  { id = "EX-2", text = "A REV targeting SPEC-002:421-422 (headless-profile question moot, per SL-025) exists in draft for `/reconcile` to apply." },
+  { id = "EX-3", text = "Committed and pushed; `<rev>` (the pushed nix-config commit) recorded in the phase sheet and notes." },
+  { id = "EX-4", text = "V4 (RV-050 F-3, first half): from `github:davidlee/nix-config/<rev>?dir=flakes`, run on Sleipnir with no `--override-input`, `nixosConfigurations.Gungnir.config.system.build.toplevel.drvPath` and `homeConfigurations.\"david@Gungnir\".activationPackage.drvPath` both evaluate; the handoff instructions use this same `<rev>` for both `nixos-install` and `home-manager switch`." },
+  { id = "EX-5", text = "V9: `<orrery-rev>` (the `stable` bookmark's commit at handoff) recorded; `nix eval github:davidlee/orrery/<orrery-rev>#packages.aarch64-linux.dev-tools.drvPath` succeeds." },
+  { id = "EX-6", text = "Install instructions (design § Boot on Draupnir, with `<rev>` and `<orrery-rev>` filled in) written to the slice notes and given to the user." },
+]
+verification = [
+  { id = "VA-1", expects = "EX-1: RFC-001 no longer describes a headless, SSH-only nixosvm, and no longer claims headless.nix is planned; diff reviewed against design § Governance revisions" },
+  { id = "VA-2", expects = "EX-4: both drvPaths printed from the pushed rev, commands and output recorded" },
+  { id = "VA-3", expects = "EX-5: dev-tools drvPath printed, recorded with `<orrery-rev>`" },
+]
+specs = []
+requirements = []
+
+[[phase]]
+id        = "PHASE-04"
+name      = "Boot on Draupnir"
+objective = "The user installs Gungnir in a UTM (QEMU backend) VM on Draupnir from `<rev>`, bootstraps $HOME and orrery, activates the home, and reaches a river session driven by orrery; the disk boots by the fallback path with fresh firmware variables. The agent supports and records."
+entrance_criteria = [
+  { id = "EN-1", text = "PHASE-03 complete: `<rev>` and `<orrery-rev>` recorded, instructions handed over." },
+]
+exit_criteria = [
+  { id = "EX-1", text = "RV-050 F-5: after `nixos-install`, `/mnt/boot/EFI/BOOT/BOOTAA64.EFI` exists; with the ISO detached the raw disk boots through systemd-boot (checklist 1)." },
+  { id = "EX-2", text = "RV-050 F-5: a new UTM VM with fresh firmware variables, attached to the same raw disk, boots (checklist 2). The Apple backend and virtiofs stay explicitly unproven (M5 follow-up, QUE-004)." },
+  { id = "EX-3", text = "RV-050 F-3, second half: `home-manager switch --flake 'github:davidlee/nix-config/<rev>?dir=flakes#david@Gungnir'` succeeds, at the same `<rev>` as the install (checklist 3)." },
+  { id = "EX-4", text = "RV-050 F-1: the greeter preselects river; after login `~/.config/river/init` starts orrery (log at `~/.local/state/orrery/session.log`); orrery's bindings open a terminal and move focus between two windows (checklist 4). sway does not satisfy this; if river fails, this criterion stays open until fixed or the user changes the exit." },
+  { id = "EX-5", text = "`/mnt/share-9p` mounts when a UTM shared directory is set (checklist 5)." },
+  { id = "EX-6", text = "Failures found here (aarch64 input builds, orrery tools) are fixed in their own repos or recorded as backlog items; outcomes recorded in the slice notes." },
+]
+verification = [
+  { id = "VH-1", expects = "EX-1, EX-2: user reports BOOTAA64.EFI present, ISO-detached boot, and fresh-firmware VM boot" },
+  { id = "VH-2", expects = "EX-3: user reports home activation success at `<rev>`" },
+  { id = "VH-3", expects = "EX-4: user confirms orrery drives river: terminal opens, focus moves between two windows" },
+  { id = "VH-4", expects = "EX-5: user confirms /mnt/share-9p mounts" },
+]
+specs = []
+requirements = []

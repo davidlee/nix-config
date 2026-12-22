@@ -1,0 +1,42 @@
+memory_uid = "mem_01a29d96a2ad72028f21290e31b937ce"
+memory_key = "mem.fact.flakes.probe-broken-manual"
+schema_version = 1
+memory_type = "fact"
+status = "active"
+title = "Probe a meta.broken package with signal manual"
+summary = 'A workaround probe for a meta.broken package needs signal = "manual": storePathOf reads outPath, which throws'
+created = "2026-12-22"
+updated = "2026-12-22"
+
+[scope]
+paths = ["workarounds/", "features/platform-skips.nix"]
+globs = []
+commands = []
+tags = []
+workspace = "default"
+repo = "github.com/davidlee/nix-config"
+repo_id_kind = "remote"
+repo_id_confidence = "high"
+
+[git]
+anchor_kind = "checkout_state"
+commit = ""
+tree = "fb2755170f847dbf9539acfc56b3063cad9962e9"
+ref_name = "refs/heads/main"
+checkout_state_id = "42cbb6a3ee5b50bbfd733cd560c19c5a3705cb476f7319d148488027abfb8f6a"
+base_commit = "59fabe2c81b5116f28e7ab7d2684a0d1693cfdf1"
+verified_sha = ""
+normalizer = "forget.checkout.v1"
+
+[review]
+verification_state = "unverified"
+reviewed = ""
+review_by = ""
+
+[trust]
+trust_level = "high"
+
+[ranking]
+severity = "none"
+weight = 0
+
