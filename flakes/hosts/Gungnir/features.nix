@@ -24,6 +24,10 @@
   };
   feature.attention.goad.enable = false;
 
+  # Unused here, and its Flutter build (cache-missing override, ISS-028)
+  # OOM-killed the install in a 12 GB guest (SL-025 PHASE-04).
+  feature.services.rustdesk.enable = false;
+
   feature.services.postgresql.enable = true;
   feature.media.obs.enable = true;
   feature.editor = {

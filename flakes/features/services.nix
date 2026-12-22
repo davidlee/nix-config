@@ -193,6 +193,23 @@ _: [
   }
 
   {
+    name = "rustdesk";
+    nixos = {pkgs, ...}: {
+      environment.systemPackages = [
+        # libsodium-sys needs its vendored C source: cargoSetupHook's system-lib
+        # mode fails this recipe (ISS-028, probe in workarounds/default.nix).
+        # The override misses the binary cache, so every host builds Flutter.
+        (pkgs.rustdesk-flutter.overrideAttrs {dontCargoUseSystemLibs = true;})
+      ];
+      services.rustdesk-server = {
+        enable = true;
+        openFirewall = true;
+        signal.relayHosts = ["sleipnir.bandicoot-sunfish.ts.net"];
+      };
+    };
+  }
+
+  {
     name = "sunshine";
     nixos = {pkgs, ...}: {
       services = {
