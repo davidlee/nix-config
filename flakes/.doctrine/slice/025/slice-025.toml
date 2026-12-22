@@ -1,7 +1,7 @@
 id = 25
 slug = "nixosvm-host"
 title = "Gungnir: graphical aarch64 NixOS guest host for the work Mac"
-status = "plan"
+status = "started"
 created = "2026-12-22"
 updated = "2026-12-22"
 tags = []
