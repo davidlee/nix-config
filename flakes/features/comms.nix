@@ -7,7 +7,8 @@ in [
     platforms = lib.platforms.linux;
     homeManager = {pkgs, ...}: {
       # programs.zoom-us.enable = true;
-      home.packages = with pkgs; [
+      # available: discord is x86_64-linux only (DEC-132).
+      home.packages = available pkgs (with pkgs; [
         beeper
         signal-desktop
         signal-cli
@@ -17,7 +18,7 @@ in [
         element-desktop
         # zotero
         # slack
-      ];
+      ]);
     };
   }
 

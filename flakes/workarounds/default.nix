@@ -116,4 +116,13 @@
     reason = "1.5.0 fails cargoSetupHook's system-lib mode (libsodium-sys)";
     sites = ["modules/nixos/rustdesk.nix"];
   }
+  {
+    attr = ["wl-clicker"];
+    pin = "nixpkgs";
+    system = "aarch64-linux";
+    issue = "CHR-037";
+    reason = "meta.broken on aarch64-linux; outPath throws, so it cannot be probed";
+    sites = ["features/platform-skips.nix"];
+    signal = "manual";
+  }
 ]

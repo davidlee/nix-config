@@ -1,10 +1,14 @@
 {
+  lib,
   pkgs,
   stable,
   ...
-}: {
+}: let
+  available = import ../../available.nix lib;
+in {
   # these are about providing a useful common foundation
-  environment.systemPackages = with pkgs; [
+  # available: wl-clicker is broken on aarch64-linux (platform-skips, DEC-132).
+  environment.systemPackages = available pkgs (with pkgs; [
     wayland-protocols
     wayland-utils
     wayland-logout
@@ -132,5 +136,5 @@
     libxinerama
     libxrandr
     libnotify
-  ];
+  ]);
 }

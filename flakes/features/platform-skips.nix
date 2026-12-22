@@ -17,6 +17,11 @@
 #   ships them on darwin.
 # gtt, udiskie, micro and fsearch fail to evaluate; availableOn sees only a package's own
 # meta.platforms, not its dependencies (SL-008 PHASE-07, EX-1 extension).
+#
+# aarch64-linux (Gungnir, SL-025):
+# - wl-clicker: meta.broken on aarch64-linux only, which availableOn ignores
+#   (DEC-132). Probe `wl-clicker` (manual) in workarounds/default.nix (CHR-037).
 {
   aarch64-darwin = ["watchman" "gtt" "udiskie" "micro" "fsearch" "shell_cmds" "yEd" "binutils-wrapper"];
+  aarch64-linux = ["wl-clicker"];
 }

@@ -1,11 +1,13 @@
-_: {
+{lib, ...}: {
   boot = {
     #
     # loader
     #
     loader = {
       systemd-boot.enable = true;
-      efi.canTouchEfiVariables = true;
+      # A default: a machine without writable EFI variables (a VM disk that
+      # moves between hosts) sets false (DEC-019).
+      efi.canTouchEfiVariables = lib.mkDefault true;
 
       systemd-boot = {
         configurationLimit = 7;

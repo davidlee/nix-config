@@ -61,7 +61,8 @@ in [
     name = "spotify";
     platforms = lib.platforms.linux;
     homeManager = {pkgs, ...}: {
-      home.packages = with pkgs; [
+      # available: spotify is x86_64-linux only (DEC-132).
+      home.packages = available pkgs (with pkgs; [
         ## music player & library management
         spotify
         # spotifycli
@@ -77,7 +78,7 @@ in [
         # tokei
         # deadbeef
         # cantata
-      ];
+      ]);
     };
   }
 

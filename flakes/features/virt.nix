@@ -5,7 +5,13 @@ _: [
   # Sandbox/container substrate, without a container engine.
   {
     name = "sandbox";
-    nixos = {pkgs, ...}: {
+    nixos = {
+      inputs,
+      pkgs,
+      ...
+    }: {
+      # smolvm is not in nixpkgs: its flake's overlay, beside its only consumer.
+      nixpkgs.overlays = [inputs.self.overlays.smolvm];
       environment.systemPackages = with pkgs; [
         bubblewrap
         distrobox
