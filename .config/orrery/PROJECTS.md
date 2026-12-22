@@ -44,13 +44,31 @@ Use `nil` as the project ID for an ordinary context; it clears any existing
 association for that context. The command
 keeps the current context; if that context is the trailing blank, it may become
 the first new named context, following normal Orrery context creation semantics.
+It checks every pair before it changes anything: a duplicate name, an empty
+name, an inactive or unknown project, an overlay's name, or an attribute record
+that would refuse the project key refuses the whole setup, and nothing changes.
+Run it again whenever you like: existing contexts keep their identity and their
+other attributes, and only the project is set. It never runs by itself, at load
+or while Orrery restores a session.
 
-Associations belong to a live context object. They survive registry and config
-reloads, context renames and reordering. An unnamed empty context can be collected
-when you leave it, and restarting Orrery loses associations. The registry and
-export are independent of that lifetime. A missing or inactive declaration can
-be inspected by ID; inactive projects already associated remain usable.
-Launchers fall back to their existing default behaviour for missing roots.
+An association is the context attribute `project`, a string project ID; this
+config is the only reader of that key and leaves every other attribute alone.
+`associate-project` sets it, `clear-project` deletes it, and both act on the
+current context. Attributes belong to the context, so an association survives registry and config reloads, context
+renames and reordering, and an ordinary Orrery restart under the same river,
+which restores the context with its ID and attributes. An associated context is
+never collected automatically, even unnamed and empty; `close-context` removes
+it and its association. The registry and export are independent of that
+lifetime. A missing or inactive declaration can be inspected by ID; inactive
+projects already associated remain usable. Launchers fall back to their
+existing default behaviour when the context has no project, a value that is not
+a string, an unknown ID, or a root that does not exist.
+
+The attribute store needs an Orrery core with context attributes (orrery SL-048,
+`main`/`stable` at e80e6ac2 or later). Deploy that core first, then this config.
+Associations made under the earlier config lived in a weak table of live
+contexts and are not carried over: after the first restart onto this config,
+re-associate once, by hand (`Super+a a`) or with the setup command (`Super+a s`).
 
 `project-registry-test.lisp` exercises declarations, nested and sibling paths,
 replacement, duplicate IDs, missing files, and JSON in an isolated registry.

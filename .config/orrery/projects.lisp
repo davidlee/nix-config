@@ -3,15 +3,33 @@
 (load (merge-pathnames "project-registry.lisp" *load-pathname*))
 (reload-projects)
 
-;;;; Context association is personal config state. No context metadata extension
-;;;; exists yet; the weak keys follow live contexts through renames and reordering.
-;;;; Associations survive config reload, but a collected context or WM restart
-;;;; loses them. The context readers below are exported by the WM layer (facade gap).
-(defvar *context-projects* (make-hash-table :test #'eq :weakness :key))
+;;;; A context's project is the string value of its "project" attribute, a key
+;;;; only this file interprets; its other attributes are left alone. Attributes
+;;;; belong to the context: an association follows it through renames and
+;;;; reordering, survives config reloads and an Orrery restart, and keeps the
+;;;; context from automatic collection; closing it removes both. A value that is
+;;;; not a string, an unknown ID, and a root that does not exist all fall back to
+;;;; the launchers' defaults. Nothing is associated at load or restore; only the
+;;;; commands below write. Context names, not @ids: the facade does not export
+;;;; the context parameter type (orrery ISS-070).
+(defun project-patch (id)
+  "The attribute patch that sets the project to ID, or deletes it when ID is NIL."
+  (list (cons "project" id)))
+
+(defun attributes-project-id (attributes)
+  "The project ID in the attribute record ATTRIBUTES: its \"project\" value when that is a string."
+  (let ((value (cdr (assoc "project" attributes :test #'string=))))
+    (and (stringp value) value)))
+
+(defun project-problem (context id)
+  "Why CONTEXT, or a context yet to be made when NIL, cannot take project ID (NIL
+clears it), else NIL. Changes nothing. On the WM thread."
+  (nth-value 1 (checked-merge-attributes (and context (context-attributes context))
+                                         (project-patch id))))
 
 (defun current-project-id ()
   (when *wm*
-    (call-in-wm (lambda () (gethash (current-context) *context-projects*)))))
+    (call-in-wm (lambda () (attributes-project-id (context-attributes (current-context)))))))
 
 (defun current-project () (find-project (current-project-id)))
 (defun current-project-root () (let ((project (current-project))) (when project (project-root project))))
@@ -41,12 +59,12 @@
   "Associate this context with an active project, prompting when no ID is supplied."
   (if id
       (when (require-active-project id)
-        (call-in-wm (lambda () (setf (gethash (current-context) *context-projects*) id))))
+        (call-in-wm (lambda () (set-context-attributes (current-context) (project-patch id)))))
       (pick-project "associate-project")))
 
 (defcommand clear-project ()
-  "Clear this context's project association."
-  (call-in-wm (lambda () (remhash (current-context) *context-projects*))))
+  "Clear this context's project association, keeping its other attributes."
+  (call-in-wm (lambda () (set-context-attributes (current-context) (project-patch nil)))))
 
 (defquery project-association ()
   "The current context's explicit project association, if any."
@@ -69,10 +87,9 @@
   "Contexts explicitly associated with project ID."
   (:fields (name :string) (id :id))
   (:line name id)
-  (loop for context in (orrery.wm:context-sequence *wm*)
-        when (equal id (gethash context *context-projects*))
-          collect (list :name (or (orrery.wm:context-name context) "Unnamed context")
-                        :id (orrery.wm:context-id context))))
+  (loop for item in (contexts)
+        when (equal id (attributes-project-id (getf item :attributes)))
+          collect (list :name (or (getf item :name) "Unnamed context") :id (getf item :id))))
 
 (defcommand create-project-context ((id string) (name string))
   "Create a named context and associate it with an active project."
@@ -80,38 +97,43 @@
              (or (plusp (length name)) (refuse "A new context needs a name.")))
     (call-in-wm
      (lambda ()
-       (if (find-context *wm* name)
-           (refuse "A context already has the name ~S." name)
-           (progn (switch-context name) (associate-project id)))))))
+       (let ((problem (project-problem nil id)))
+         (cond ((find-context *wm* name) (refuse "A context already has the name ~S." name))
+               (problem (refuse "Project ~S: ~A." id problem))
+               (t (switch-context name)
+                  (set-context-attributes name (project-patch id)))))))))
 
 (defvar *project-context-setup* nil
   "Pairs of (CONTEXT-NAME PROJECT-ID), with NIL for an unassociated context.")
 
+(defun setup-pair-ready-p (name id)
+  "True when the setup pair NAME, ID can be applied; else refuse and return NIL.
+Changes nothing. A context that exists is checked against its own attributes, a
+new one against none. On the WM thread."
+  (let ((existing (and (stringp name) (find-context *wm* name))))
+    (and (or (and (stringp name) (plusp (length name)))
+             (refuse "Invalid project context name: ~S." name))
+         (or (null id) (require-active-project id))
+         (or (null existing) (sequence-context-p *wm* existing)
+             (refuse "~S names an overlay context." name))
+         (let ((problem (project-problem existing id)))
+           (or (null problem) (refuse "Project ~S for ~S: ~A." id name problem))))))
+
 (defcommand setup-project-contexts ()
-  "Create missing configured project contexts and apply their associations."
+  "Create missing configured project contexts and apply their associations.
+Every pair is checked before anything changes, so one that fails refuses them
+all. A rerun keeps the contexts and their other attributes, setting only the project."
   (call-in-wm
    (lambda ()
-     ;; The sequence membership and trailing-context readers are WM-layer APIs
-     ;; (facade gaps). Reuse the ordinary naming command for creation.
+     ;; Checks and writes share this one WM call: nothing interleaves.
      (let ((pairs *project-context-setup*))
        (when (and (or (= (length pairs) (length (remove-duplicates pairs :key #'first :test #'equal)))
                       (refuse "Project context setup has duplicate context names."))
-                  (loop for (name id) in pairs
-                        always (and (or (and (stringp name) (plusp (length name)))
-                                        (refuse "Invalid project context name: ~S." name))
-                                    (or (null id) (require-active-project id))
-                                    (let ((existing (find-context *wm* name)))
-                                      (or (null existing)
-                                          (orrery.wm:sequence-context-p *wm* existing)
-                                          (refuse "~S names an overlay context." name))))))
+                  (loop for (name id) in pairs always (setup-pair-ready-p name id)))
          (loop for (name id) in pairs
-               for context = (or (find-context *wm* name)
-                                 (let ((blank (orrery.wm:trailing-context *wm*)))
-                                   (rename-context name blank)
-                                   blank))
-               do (if id
-                      (setf (gethash context *context-projects*) id)
-                      (remhash context *context-projects*))))))))
+               do (unless (find-context *wm* name)
+                    (rename-context name (trailing-context *wm*)))
+                  (set-context-attributes name (project-patch id))))))))
 
 (defcommand visit-project (&optional (id string nil))
   "Choose an active project, then choose one of its contexts or name a new context."
