@@ -37,40 +37,7 @@ Revisions: `<rev>` = `48d8638d2c2a0279d0a78183488a7dd4b5cd66fe` (nix-config, pus
 `<orrery-rev>` = `c8c9efb6bcd836fe4cfd992dbe05a44b28633e85` (GitHub `stable`; V9 ✓). Local `stable`
 (ccef8547) was ≥10 commits ahead and unpushed at handoff, so the guest uses GitHub's.
 
-```
-UTM → New VM → Virtualize → Linux, QEMU backend
-  12 GB RAM, 6 cores, 64 GB disk, RAW image (not qcow2), display virtio-gpu-gl-pci, shared network
-  boot: NixOS minimal aarch64 ISO (unstable)
-
-# guest, root on the ISO
-parted /dev/vda -- mklabel gpt
-parted /dev/vda -- mkpart ESP fat32 1MiB 1GiB
-parted /dev/vda -- set 1 esp on
-parted /dev/vda -- mkpart nixos ext4 1GiB 100%
-mkfs.vfat -n boot /dev/vda1 ; mkfs.ext4 -L nixos /dev/vda2 ; udevadm settle
-mount /dev/disk/by-label/nixos /mnt
-mkdir -p /mnt/boot && mount -o umask=077 /dev/disk/by-label/boot /mnt/boot
-nixos-install --flake 'github:davidlee/nix-config/48d8638d2c2a0279d0a78183488a7dd4b5cd66fe?dir=flakes#Gungnir'
-nixos-enter --root /mnt -c 'passwd david'
-test -f /mnt/boot/EFI/BOOT/BOOTAA64.EFI && echo FALLBACK-OK          # checklist 1 (F-5)
-
-# shut down; detach the ISO; boot. Checklist 1: it boots via systemd-boot.
-
-# console (Ctrl-Alt-F2, not the greeter), as david
-cd ~
-git clone --no-checkout --separate-git-dir="$HOME/.cfg" https://github.com/davidlee/nix-config.git ~/.cfg-tmp
-mv ~/.cfg-tmp/.git ~/.git && rmdir ~/.cfg-tmp
-git config core.worktree "$HOME"
-git config status.showUntrackedFiles no
-git reset 48d8638d2c2a0279d0a78183488a7dd4b5cd66fe
-git restore -- .
-git clone https://github.com/davidlee/orrery.git ~/dev/orrery
-git -C ~/dev/orrery worktree add .worktrees/stable c8c9efb6bcd836fe4cfd992dbe05a44b28633e85
-home-manager switch --flake 'github:davidlee/nix-config/48d8638d2c2a0279d0a78183488a7dd4b5cd66fe?dir=flakes#david@Gungnir'
-                                                                   # checklist 3 (F-3); the CLI is in david's
-                                                                   # packages (modules/nixos/user.nix)
-# log out; greeter → river (preselected)
-```
+Procedure and scripts: `install/` (README.md, install-root.sh, bootstrap-home.sh), run from Draupnir over SSH.
 
 Checklist (all must pass):
 1. ISO detached: the disk boots through systemd-boot.
