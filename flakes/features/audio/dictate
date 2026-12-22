@@ -135,7 +135,7 @@ def mic():
     """100ms chunks of 16kHz mono s16le from the default PipeWire source,
     until the generator is closed."""
     rec = subprocess.Popen(
-        f"pw-record --rate {SAMPLE_RATE} --channels 1 --format s16 -".split(),
+        f"pw-record --raw --rate {SAMPLE_RATE} --channels 1 --format s16 -".split(),
         stdout=subprocess.PIPE,
     )
     size = int(SAMPLE_RATE * CHUNK_SECONDS) * 2
