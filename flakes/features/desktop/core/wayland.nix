@@ -11,8 +11,8 @@
 
       ## try for zoom:
       XDG_SESSION_TYPE = "wayland";
-      XDG_SESSION_DESKTOP = "umbriel";
-      XDG_CURRENT_DESKTOP = "umbriel";
+      XDG_SESSION_DESKTOP = "orrery";
+      XDG_CURRENT_DESKTOP = "orrery";
       SDL_VIDEODRIVER = "wayland";
     };
 
