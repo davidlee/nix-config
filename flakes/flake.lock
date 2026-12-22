@@ -10,11 +10,11 @@
       },
       "locked": {
         "dir": "flakes/agents",
-        "lastModified": 1797938211,
-        "narHash": "sha256-Tb12GgHslxtXGrUlvjkWybNTFp7/NwCZ0/HlmnbGnLQ=",
+        "lastModified": 1797938727,
+        "narHash": "sha256-MjFefHKu6lE3Uwi49e90i93uWbuEhrIOFyYgMQ6j+Hg=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "09c9bf63e5777b4417e36f7f7641f59d36e7dee0",
+        "rev": "59ee6798c22b5e32734397cc80e1b5c6f9176b23",
         "type": "github"
       },
       "original": {
@@ -9157,11 +9157,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797310262,
-        "narHash": "sha256-jKwaZCnoyQem2g8ItVi8IelRPN0oC6C+ZIKysG5733U=",
+        "lastModified": 1797937271,
+        "narHash": "sha256-GxO7KiM0gatWFxf4wNMXXvaFFccPyrGilSgrdyyRou8=",
         "owner": "davidlee",
         "repo": "zmux",
-        "rev": "16e06e95d0a11d55b168234bc7e72a3334c78355",
+        "rev": "1c0cd76b7af6249bdf2808a2d431816cf954a754",
         "type": "github"
       },
       "original": {
