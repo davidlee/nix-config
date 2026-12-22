@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # SL-025 PHASE-04: bootstrap $HOME and orrery on the installed Gungnir, as david.
 # Run from Draupnir (see README in this directory):
-#   ssh david@<ip> bash -s < bootstrap-home.sh
+#   ssh -A david@<ip> bash -s < bootstrap-home.sh
 # Non-interactive. Safe to re-run: each step skips what is already there.
+# -A: the flake's private input `fleet` (git+ssh) is fetched when the flake
+# is read (seen in `nix flake metadata`, nixos-install's first step), even
+# though Gungnir selects nothing that uses it. The agent needs a GitHub key.
 set -euo pipefail
+export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"
+ssh-add -l >/dev/null || { echo "no forwarded ssh agent: use ssh -A" >&2; exit 1; }
 
 rev=48d8638d2c2a0279d0a78183488a7dd4b5cd66fe
 orrery_rev=c8c9efb6bcd836fe4cfd992dbe05a44b28633e85

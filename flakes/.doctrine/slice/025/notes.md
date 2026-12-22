@@ -28,6 +28,7 @@ fresh-as-of: 2026-12-23 · PHASE-03 done, pushed 48d8638d; next PHASE-04 (user b
 - QUE-004 (backend, DNS: inq-dns deferred, DHCP for now)
 - ASM-003 (employer VM policy, user checks)
 - RV-050 F-1, F-3, F-5 (demonstrate; criteria in plan, unrun)
+- **Gap in V4 (F-3's fetch-prerequisite clause):** a fresh install fails without GitHub SSH: `nixos-install` runs `nix flake metadata`, which fetches the private `fleet` input (git+ssh oubliette-fleet), though Gungnir selects nothing using it (capsule, postgres-backup off). V4 passed on Sleipnir via the agent and git cache. Workaround: agent forwarding (install/README). Open: whether evaluation alone also needs it (test was cache-polluted); durable fix candidates: make the guest independent of private inputs, or document SSH as an install prerequisite. Backlog item to raise at audit.
 - research advisory reports drift from slice-025.md/design.md only (no code drift); not restamped
 - ISS-033
 

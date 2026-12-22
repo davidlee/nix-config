@@ -1,6 +1,8 @@
 # Gungnir install on Draupnir (SL-025 PHASE-04)
 
-Everything runs from a terminal on Draupnir, over SSH. Only two commands are
+Everything runs from a terminal on Draupnir, over SSH, with your agent
+forwarded (`-A`): the flake's private `fleet` input (git+ssh) is fetched
+whenever the flake is read, so every install and switch needs a GitHub key. Only two commands are
 typed on the VM console.
 
 1. **UTM → New VM → Virtualize → Linux, QEMU backend.** 12 GB RAM, 6 cores,
@@ -23,7 +25,7 @@ typed on the VM console.
    git -C ~ pull                       # brings these scripts
    cd ~/flakes/.doctrine/slice/025/install
    ip=192.168.64.x
-   scp install-root.sh post-install.sh nixos@$ip: && ssh -t nixos@$ip sudo bash install-root.sh "$(cat ~/.ssh/id_ed25519.pub)"
+   scp install-root.sh post-install.sh nixos@$ip: && ssh -A -t nixos@$ip sudo --preserve-env=SSH_AUTH_SOCK bash install-root.sh "$(cat ~/.ssh/id_ed25519.pub)"
    ```
 
    Already partitioned and installed by hand? Run only the tail:
@@ -42,7 +44,7 @@ typed on the VM console.
    and run `ip -4 -br a`.
 
    ```
-   ssh david@$ip bash -s < bootstrap-home.sh
+   ssh -A david@$ip bash -s < bootstrap-home.sh
    ```
 
    Clones `$HOME` at the install revision, clones orrery at its `stable`
