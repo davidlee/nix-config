@@ -403,9 +403,9 @@ Manager's `enable<Shell>Integration` defaults on and only acts on an enabled
 `programs.<shell>`, so a module sets one only to differ from that default. Each `home.nix` imports exactly one platform layer over it:
 
 ```
-hosts/Sleipnir/home.nix ──> modules/home/linux/default.nix ──┐
-                                                             ├──> modules/home/default.nix
-hosts/Draupnir/home.nix ──> modules/home/darwin/default.nix ─┘
+hosts/Sleipnir/home.nix ─┬─> modules/home/linux/default.nix ──┐
+hosts/Gungnir/home.nix ──┘                                    ├──> modules/home/default.nix
+hosts/Draupnir/home.nix ──> modules/home/darwin/default.nix ──┘
 ```
 
 The darwin system base is `modules/darwin/default.nix`, imported by a darwin
