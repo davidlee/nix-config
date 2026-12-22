@@ -10,7 +10,7 @@ set -euo pipefail
 export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"
 ssh-add -l >/dev/null || { echo "no forwarded ssh agent: use ssh -A" >&2; exit 1; }
 
-rev=48d8638d2c2a0279d0a78183488a7dd4b5cd66fe
+rev=3b62253a51e745b322dbe3f364dd97ca9951743f
 orrery_rev=c8c9efb6bcd836fe4cfd992dbe05a44b28633e85
 cd "$HOME"
 

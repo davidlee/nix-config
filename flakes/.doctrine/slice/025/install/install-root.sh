@@ -5,7 +5,7 @@
 # Wipes /dev/vda. Prompts once: david's password.
 set -euo pipefail
 
-rev=48d8638d2c2a0279d0a78183488a7dd4b5cd66fe
+rev=3b62253a51e745b322dbe3f364dd97ca9951743f
 disk=/dev/vda
 pubkey=${1:?usage: install-root.sh "<ssh public key>"}
 

@@ -35,7 +35,7 @@ fresh-as-of: 2026-12-23 · PHASE-04 in_progress (user installing on Draupnir) ·
 
 ## Draupnir install (PHASE-04 handoff)
 
-Revisions: `<rev>` = `48d8638d2c2a0279d0a78183488a7dd4b5cd66fe` (nix-config, pushed; V4 ✓).
+Revisions: `<rev>` = `3b62253a51e745b322dbe3f364dd97ca9951743f` (nix-config; rustdesk off on Gungnir after install try 2 OOM'd building it, PHASE-04 F-a/F-b). Was `48d8638d` (pushed; V4 ✓). Home drvs unchanged by `3b62253a` (drv gate).
 `<orrery-rev>` = `c8c9efb6bcd836fe4cfd992dbe05a44b28633e85` (GitHub `stable`; V9 ✓). Local `stable`
 (ccef8547) was ≥10 commits ahead and unpushed at handoff, so the guest uses GitHub's.
 
