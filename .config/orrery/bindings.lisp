@@ -13,11 +13,37 @@
 (bind-keys shell-mode
   ("Super+backslash" "backslash" toggle-audio-sink))
 
+;; One visibility toggle, then back to root. Super+h opens it.
+(defkeymap (visibility-mode
+            :documentation "One show-or-hide toggle, then back to root.")
+  ;; Super may still be held from the prefix
+  ("f" "l" "Super+f" "Super+l" toggle-floats)
+  ("p" "Super+p" toggle-pins)
+  ("n" "Super+n" toggle-pad) ; n as Super+n, the free pad
+  ("d" "Super+d" show-desktop)
+  ("b" "Super+b" toggle-bar)
+  ("t" "Super+t" toggle-title-bars)
+  ("g" "Super+g" toggle-gaps))
+
+;; One application or project action, then back to root. Super+a opens it.
+(defkeymap (application-mode
+            :documentation "Launch an application.")
+  ("e" "Super+e" open-emacs-window)
+  ("t" "Super+t" start-ghostty)
+  ("p" "Super+p" visit-project)
+  ("a" "Super+a" associate-project)
+  ("c" "Super+c" clear-project)
+  ("i" "Super+i" inspect-project))
+
 ;;;; Root
 
 ;; A string heads the rows after it in the key help, Super+Shift+/. Rows under a
 ;; heading orrery ships join it.
 (bind-keys *root-keymap*
+  "Modes"
+  ("Super+h" visibility-mode) ; h for hide
+  ("Super+a" application-mode)
+
   "Layout"
   ("Super+Shift+b" toggle-title-bars) ; as well as orrery's Super+Ctrl+b
 
@@ -68,4 +94,4 @@
   ("Ctrl+Alt+Shift+0" (toggle-show-pad "clock"))
   ("Super+n" "Ctrl+Alt+Shift+n" (toggle-show-pad "free"))
   ("Super+Shift+n" "Super+Ctrl+Alt+Shift+b" ; hyper-b is easier to press
-   (send-to-pad "free")))
+                   (send-to-pad "free")))

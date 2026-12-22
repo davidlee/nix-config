@@ -53,3 +53,23 @@ integers, kept in the model, not the style. Returns the new style."
   (loop for (cell . window) in (orrery.commands::restorable-occurrences)
         when (blocked-p window)
           do (orrery.wm:restore-item cell window)))
+
+;;;; One command per tier for VISIBILITY-MODE (bindings.lisp), a prototype. The
+;;;; key help leaves out the summary of rows that share a command, so three rows
+;;;; of (toggle-show-tier TIER) showed none; a name of its own gives each one.
+
+(defcommand toggle-floats ()
+  "Show the current context's floating windows, or hide them."
+  (toggle-show-tier :floats))
+
+(defcommand toggle-pins ()
+  "Show the pinned windows, or hide them."
+  (toggle-show-tier :pinned))
+
+(defcommand toggle-pad ()
+  "Show the current pad, or hide it."
+  (toggle-show-tier :pad))
+
+(defcommand show-desktop ()
+  "Hide the current pad, uncovering the tiles beneath."
+  (hide-tier :pad))
