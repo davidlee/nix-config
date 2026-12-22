@@ -33,7 +33,7 @@ objective = "Land the four shared fixes Gungnir needs (DEC-016 smolvm overlay in
 entrance_criteria = [
   { id = "EN-1", text = "SL-025 design is locked and the plan is approved; slice status `ready`." },
   { id = "EN-2", text = "V2a lock witness recorded in the phase sheet: the root lock's `agents` node resolves zmux to a rev with `8f0d672` as ancestor (`1c0cd76`), and `agents` is locked at `59ee6798` or later containing `a76af15a`." },
-  { id = "EN-3", text = "Baseline `just drvs > post-zmux` taken from the tree at `59fabe2c` (or the commit that lands the SL-025 records, which touches no .nix file) before any .nix edit, stored in the scratchpad and its path recorded in the phase sheet." },
+  { id = "EN-3", text = "Baseline `just drvs > post-zmux` taken from the tree at `59fabe2c` (or the commit that lands the SL-025 records, which touches no .nix file) before any .nix edit, stored in the scratchpad and its path recorded in the phase sheet, together with the dev-checkout revisions `local_override` substitutes (justfile:13-27). Every later snapshot records them too; a non-empty diff is first checked against a checkout that moved." },
   { id = "EN-4", text = "`just gate` green on the baseline tree, or each failure named in the phase sheet before work starts." },
 ]
 exit_criteria = [
@@ -62,7 +62,7 @@ id        = "PHASE-02"
 name      = "Gungnir host"
 objective = "Add hosts/Gungnir/{meta,features,config,machine,home}.nix per the design so Gungnir's system and home evaluate for aarch64-linux beside Sleipnir and Draupnir, which stay unchanged; prove the selection, sessions and package omission by one-off evaluation."
 entrance_criteria = [
-  { id = "EN-1", text = "PHASE-01 complete; its `after-fixes` drv snapshot is the baseline for this phase." },
+  { id = "EN-1", text = "PHASE-01 complete; its `after-fixes` drv snapshot (with its dev-checkout revisions) is the baseline for this phase." },
 ]
 exit_criteria = [
   { id = "EX-1", text = "The five host files exist as in design § The Gungnir host, § Machine and § Selection, staged with `git add -N` so the flake sees them; `hosts.nix` unchanged." },
@@ -71,7 +71,7 @@ exit_criteria = [
   { id = "EX-4", text = "V2b, second half: `diff after-fixes after-host` shows only added Gungnir lines; every Sleipnir and Draupnir line identical." },
   { id = "EX-5", text = "Any `media.spotify` client (or other package) that fails aarch64-linux evaluation joins the DEC-132 filter in its feature, in place, and EX-4 is re-run; each addition recorded." },
   { id = "EX-6", text = "V3: `just gate` green." },
-  { id = "EX-7", text = "README host listing names Gungnir, if the README lists hosts (design § Code impact)." },
+  { id = "EX-7", text = "README § Hosts: the home-layer diagram (`hosts/<host>/home.nix ──> modules/home/<platform>`) shows Gungnir beside Sleipnir on the linux layer." },
   { id = "EX-8", text = "One commit (conventional, explicit paths) holding the host and any EX-5/EX-7 edits." },
 ]
 verification = [
@@ -97,10 +97,10 @@ entrance_criteria = [
 ]
 exit_criteria = [
   { id = "EX-1", text = "RFC-001 lines listed in design § Governance revisions (W7 at :13 and :199, :16, :92-99, :117, :163) are revised as prose; DEC-042/DEC-044 untouched." },
-  { id = "EX-2", text = "A REV targeting SPEC-002:421-422 (headless-profile question moot, per SL-025) exists in draft for `/reconcile` to apply." },
+  { id = "EX-2", text = "A REV (`doctrine revision`) targeting SPEC-002:421-422 (headless-profile question moot, per SL-025) exists in draft for `/reconcile` to apply." },
   { id = "EX-3", text = "Committed and pushed; `<rev>` (the pushed nix-config commit) recorded in the phase sheet and notes." },
   { id = "EX-4", text = "V4 (RV-050 F-3, first half): from `github:davidlee/nix-config/<rev>?dir=flakes`, run on Sleipnir with no `--override-input`, `nixosConfigurations.Gungnir.config.system.build.toplevel.drvPath` and `homeConfigurations.\"david@Gungnir\".activationPackage.drvPath` both evaluate; the handoff instructions use this same `<rev>` for both `nixos-install` and `home-manager switch`." },
-  { id = "EX-5", text = "V9: `<orrery-rev>` (the `stable` bookmark's commit at handoff) recorded; `nix eval github:davidlee/orrery/<orrery-rev>#packages.aarch64-linux.dev-tools.drvPath` succeeds." },
+  { id = "EX-5", text = "V9: `<orrery-rev>` (the `stable` bookmark's commit at handoff) recorded, and that commit is on GitHub; `nix eval github:davidlee/orrery/<orrery-rev>#packages.aarch64-linux.dev-tools.drvPath` succeeds." },
   { id = "EX-6", text = "Install instructions (design § Boot on Draupnir, with `<rev>` and `<orrery-rev>` filled in) written to the slice notes and given to the user." },
 ]
 verification = [
