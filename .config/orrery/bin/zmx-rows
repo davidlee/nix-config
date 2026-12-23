@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do
 done
 zmx list 2>/dev/null | jq -Rn --arg project "$project" --arg all "$all" '
   ["blocked", "working", "done", "failed"] as $order
-  | {blocked: "🔔", working: "◐", done: "●", failed: "⊘"} as $marks
+  | {blocked: "bell-ringing", working: "loader-2", done: "circle-check", failed: "circle-x"} as $marks
   | [inputs | sub("^ +"; "")
      | [split("\t")[] | select(contains("=")) | {key: .[:index("=")], value: .[index("=") + 1:]}]
      | from_entries
