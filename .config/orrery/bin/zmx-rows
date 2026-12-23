@@ -1,0 +1,25 @@
+#!/bin/sh
+# zmx-rows [--project PROJECT] [all]: the zmx sessions as a JSON array of rows
+# for the orrery picker's rows kind, in reading order of state (blocked, working,
+# done, failed, others). Only PROJECT's sessions when given, unless "all".
+project=
+all=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --project) project=$2; shift ;;
+    all) all=1 ;;
+  esac
+  shift
+done
+zmx list 2>/dev/null | jq -Rn --arg project "$project" --arg all "$all" '
+  ["blocked", "working", "done", "failed"] as $order
+  | {blocked: "🔔", working: "◐", done: "●", failed: "⊘"} as $marks
+  | [inputs | sub("^ +"; "")
+     | [split("\t")[] | select(contains("=")) | {key: .[:index("=")], value: .[index("=") + 1:]}]
+     | from_entries
+     | select(.name != null and ($project == "" or $all != "" or .project == $project))]
+  | map({id: .name, title: .name, mark: $marks[.state // ""], tag: .project,
+         subtitle: ((.cwd // "" | sub("^[a-z]+://[^/]*"; "")) + "  " + (.cmd // "")),
+         rank: (((.state // "") as $s | $order | index($s)) // 4)})
+  | sort_by(.rank)
+  | map(del(.rank) | with_entries(select(.value != null)))' 2>/dev/null || echo '[]'

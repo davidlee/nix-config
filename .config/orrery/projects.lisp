@@ -74,14 +74,18 @@ clears it), else NIL. Changes nothing. On the WM thread."
     (when id (list (list :id id :name (and project (project-name project))
                          :root (and project (project-root project)))))))
 
+(defun shell-quote (string) (uiop:escape-shell-token string))
+
+(defun notify (text)
+  "Show TEXT in a notification from orrery."
+  (spawn (format nil "noctalia msg notification-show orrery ~A" (shell-quote text))))
+
 (defcommand inspect-project ()
   "Show the current context's project in a notification."
   (let* ((id (current-project-id)) (project (find-project id)))
-    (spawn (format nil "noctalia msg notification-show orrery ~A"
-                   (uiop:escape-shell-token
-                    (cond (project (format nil "~A (~A)~@[ — ~A~]" (project-name project) id (project-root project)))
-                          (id (format nil "Unknown project: ~A" id))
-                          (t "No project associated")))))))
+    (notify (cond (project (format nil "~A (~A)~@[ — ~A~]" (project-name project) id (project-root project)))
+                  (id (format nil "Unknown project: ~A" id))
+                  (t "No project associated")))))
 
 (defquery project-contexts ((id string))
   "Contexts explicitly associated with project ID."
@@ -160,9 +164,204 @@ all. A rerun keeps the contexts and their other attributes, setting only the pro
                (format nil "emacsclient -nc -- ~A" (uiop:escape-shell-token (concatenate 'string (string-right-trim "/" directory) "/")))
                "emacsclient -nc"))))
 
+;; Like RAISE-OR-RUN, but restrict the candidates to the current context.
+;; HELD-WINDOWS includes the embedded contexts it presents; CELL-WINDOWS
+;; includes its own hidden floats. Both are readers from the WM layer.
+;; Gaps: APP-WINDOWS and FOCUSED-WINDOW are internal command-layer readers.
+(defun context-emacs-windows ()
+  "The Emacs frames of the current context."
+  (let* ((cell (presented-cell))
+         (local (append (orrery.wm:cell-windows cell)
+                        (orrery.wm:held-windows *wm* cell))))
+    (remove-if-not (lambda (window) (member window local :test #'eq))
+                   (orrery.commands::app-windows *wm* "emacs" :skip))))
+
+(defcommand visit-emacs-window ()
+  "Focus or cycle Emacs frames in the current context, or open one at its project root."
+  (let ((windows (context-emacs-windows)))
+    (if windows
+        (focus-window (orrery.model:cycle-after windows (orrery.commands::focused-window)))
+        (open-emacs-window))))
+
 (defcommand open-project-files ()
   "Open Strata in the current project's working directory."
   (let ((directory (current-working-directory)))
     (spawn (if directory
                (format nil "strata ~A" (uiop:escape-shell-token directory))
                "strata"))))
+
+;;;; Pickers on noctalia's orrery/picker panel, its rows kind: a source script
+;;;; prints the rows as JSON, the panel filters them, and the chosen row's id goes
+;;;; to an orrery command, after the id of an action picked from an action query.
+;;;; Both pickers here (find a file, go to a zmx session) share OPEN-PICKER; the
+;;;; scripts they list from are in bin/, next to this file.
+
+(defparameter *config-bin*
+  (uiop:native-namestring
+   (merge-pathnames "bin/" (uiop:pathname-directory-pathname (truename *load-pathname*))))
+  "Where the picker source scripts live, as an absolute native path: the argv
+goes to exec, so no ~ and no type borrowed from this file's .lisp.")
+
+(defun config-script (name) (concatenate 'string *config-bin* name))
+
+(defun open-picker (prompt source &key flags actions action refresh)
+  "Open the rows picker. SOURCE, ACTIONS and ACTION are argument lists; ACTIONS
+lists the actions of a chosen row; FLAGS are (KEY ARG LABEL [ON]) toggles, each
+adding ARG to SOURCE while on, and on at open when ON."
+  (flet ((argv (list) (coerce list 'vector)))
+    (spawn (format nil "noctalia msg panel-open orrery/picker:pick ~A"
+                   (shell-quote
+                    (com.inuoe.jzon:stringify
+                     (apply #'project-json-object
+                            "kind" "rows" "prompt" prompt
+                            "source" (argv source) "action" (argv action)
+                            (append
+                             (and actions (list "actions" (argv actions)))
+                             (and flags
+                                  (list "flags"
+                                        (map 'vector (lambda (flag)
+                                                       (project-json-object "key" (first flag) "arg" (second flag)
+                                                                            "label" (third flag)
+                                                                            "on" (and (fourth flag) t)))
+                                             flags)))
+                             (and refresh (list "refresh" refresh))))))))))
+
+;;;; Find a file in the current project, then pick something to do with it.
+;;;; bin/project-files lists the files (ctrl+h adds hidden ones); the action
+;;;; picker is the FILE-ACTIONS query; ACT-ON-FILE runs the choice, with the root
+;;;; the picker was opened at. Paths stay strings: a file name with * or [ is no
+;;;; pathname to trust.
+
+(defun file-directory (file) (subseq file 0 (or (position #\/ file :from-end t) 0)))
+
+(defun project-relative (file root)
+  "FILE relative to ROOT, or FILE when it lies outside it."
+  (let ((prefix (concatenate 'string (string-right-trim "/" root) "/")))
+    (if (eql 0 (search prefix file)) (subseq file (length prefix)) file)))
+
+(defun emacs-visit (file)
+  "Visit FILE in an Emacs frame of the current context, focused first so Emacs
+selects it, or in a new frame when the context has none. Acts; returns NIL."
+  (let ((windows (context-emacs-windows)))
+    (when windows (focus-window (first windows)))
+    (spawn (format nil "emacsclient -n~:[c~;~] -- ~A" windows (shell-quote file)))
+    nil))
+
+(defun terminal-prefilled (directory command)
+  "A ghostty in DIRECTORY with COMMAND typed at its prompt, not run: ghostty's
+input option, whose raw: text takes Zig string escapes, so backslashes double."
+  (format nil "ghostty --working-directory=~A ~A" (shell-quote directory)
+          (shell-quote (format nil "--input=raw:~A"
+                               (with-output-to-string (out)
+                                 (loop for c across command
+                                       do (when (char= c #\\) (write-char c out))
+                                          (write-char c out)))))))
+
+(defun of-file (function)
+  "A file action's shell command maker taking the file and the root, from one
+taking the file alone."
+  (lambda (file root) (declare (ignore root)) (funcall function file)))
+
+(defparameter *file-actions*
+  (list (list "Open in Emacs" (of-file #'emacs-visit))
+        (list "Open in new Emacs frame" (of-file (lambda (f) (format nil "emacsclient -nc -- ~A" (shell-quote f)))))
+        (list "Open with default app" (of-file (lambda (f) (format nil "xdg-open ~A" (shell-quote f))))
+              '("png" "jpg" "jpeg" "gif" "webp" "svg" "pdf" "mp4" "mkv" "webm" "mp3" "flac"))
+        (list "Copy absolute path" (of-file (lambda (f) (format nil "wl-copy -- ~A" (shell-quote f)))))
+        (list "Copy relative path"
+              (lambda (f root) (format nil "wl-copy -- ~A" (shell-quote (project-relative f root)))))
+        (list "leaf in a terminal at the root"
+              (lambda (f root) (terminal-prefilled root (format nil "leaf ~A" (shell-quote (project-relative f root))))))
+        (list "Terminal in its directory"
+              (of-file (lambda (f) (format nil "ghostty --working-directory=~A" (shell-quote (file-directory f))))))
+        (list "Show in Strata" (of-file (lambda (f) (format nil "strata ~A" (shell-quote (file-directory f)))))))
+  "What ACT-ON-FILE offers: (LABEL FUNCTION [EXTENSIONS]), FUNCTION making the
+shell command from the absolute file and the root (or acting itself and
+returning NIL, as EMACS-VISIT does). An action leads the menu for
+files of its EXTENSIONS; otherwise the order is this one.")
+
+(defun file-extension (file)
+  (let ((dot (position #\. file :start (1+ (or (position #\/ file :from-end t) -1)) :from-end t)))
+    (and dot (string-downcase (subseq file (1+ dot))))))
+
+(defquery file-actions ((file string))
+  "The actions on FILE, the default first: those leading for its extension, then the rest."
+  (:fields (id :string) (title :string))
+  (:line id title)
+  (let ((extension (file-extension file)))
+    (loop for action in (stable-sort (copy-list *file-actions*) #'>
+                                     :key (lambda (action) (if (member extension (third action) :test #'equal) 1 0)))
+          collect (list :id (first action) :title (first action)))))
+
+(defcommand act-on-file ((root string) (file string) (action string))
+  "Run the file action ACTION on FILE, the project root being ROOT."
+  (let ((entry (assoc action *file-actions* :test #'string=)))
+    (if entry
+        (let ((command (funcall (second entry) file root)))
+          (when command (spawn command)))
+        (refuse "No file action ~S." action))))
+
+(defun hidden-files-last-on-p ()
+  "Whether hidden files were on when the file picker last listed (bin/project-files
+records it)."
+  (probe-file (merge-pathnames "orrery/project-files-hidden"
+                               (or (uiop:getenv-absolute-directory "XDG_STATE_HOME")
+                                   (merge-pathnames ".local/state/" (user-homedir-pathname))))))
+
+(defcommand find-project-file ()
+  "Pick a file of the current project, then what to do with it (ACT-ON-FILE)."
+  (let ((root (current-working-directory)))
+    (call-in-wm #'leave-keymap)
+    (if root
+        (open-picker (project-name (current-project)) (list (config-script "project-files") root)
+                     :flags `(("ctrl+h" "hidden" "hidden" ,(hidden-files-last-on-p)))
+                     :actions '("orrery" "--json" "file-actions")
+                     :action (list "orrery" "act-on-file" root))
+        (notify "No project root for this context"))))
+
+;;;; Pick a zmx session, of the current project or all of them, and act on it: go
+;;;; to it (its window when one is titled by it, else a new terminal attached to
+;;;; it), attach in a new terminal, or kill it. bin/zmx-rows lists the sessions,
+;;;; refreshed every 2 s. A prototype of orrery IMP-211. zmux titles start "NAME | ";
+;;;; pi's titles do not start with the session name, so its sessions always get a
+;;;; new terminal.
+
+(defcommand pick-zmx-session ()
+  "Pick a zmx session of the current project (ctrl+o: all), or of all when the
+context has none, then act on it (GO-TO-ZMX-SESSION)."
+  (let ((project (current-project-id)))
+    (call-in-wm #'leave-keymap)
+    (open-picker (if project (format nil "zmx: ~A" project) "zmx")
+                 (append (list (config-script "zmx-rows")) (and project (list "--project" project)))
+                 :flags (and project '(("ctrl+o" "all" "all")))
+                 :actions '("orrery" "--json" "zmx-actions")
+                 :action '("orrery" "go-to-zmx-session")
+                 :refresh 2)))
+
+(defquery zmx-actions ((name string))
+  "The actions on the zmx session NAME, the default first."
+  (:fields (id :string) (title :string))
+  (:line id title)
+  (declare (ignore name))
+  (list (list :id "go" :title "Go to its window, else attach")
+        (list :id "attach" :title "Attach in a new terminal")
+        (list :id "kill" :title "Kill")))
+
+(defun zmx-attach (name)
+  (format nil "ghostty -e env -u ZMX_SESSION ZMX_SESSION_PREFIX= zmx attach ~A" (shell-quote name)))
+
+(defcommand go-to-zmx-session ((name string) (action string))
+  "Do ACTION (go, attach or kill) to the zmx session NAME."
+  (let ((quoted (shell-quote name)))
+    (spawn (cond ((string= action "go")
+                  (format nil "id=$(orrery --json windows | jq -r --arg n ~A '[.[] | select(.title == $n or (.title | startswith($n + \" \")))][0].id // empty'); if [ -n \"$id\" ]; then orrery focus-window \"@$id\"; else ~A; fi"
+                          quoted (zmx-attach name)))
+                 ((string= action "attach") (zmx-attach name))
+                 ((string= action "kill") (format nil "zmx kill ~A" quoted))
+                 (t (refuse "No zmx action ~S." action))))))
+
+(defcommand edit-projects ()
+  "Open the project declarations, *PROJECT-REGISTRY-FILE*, in Emacs. Reload
+them with (reload-projects)."
+  (call-in-wm #'leave-keymap)
+  (emacs-visit (namestring *project-registry-file*)))

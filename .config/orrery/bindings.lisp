@@ -11,7 +11,8 @@
 ;;;; Modes
 
 (bind-keys shell-mode
-  ("Super+backslash" "backslash" toggle-audio-sink))
+  ("Super+backslash" "backslash" toggle-audio-sink)
+  ("t" "Super+t" toggle-timeblocks))
 
 ;; One visibility toggle, then back to root. Super+h opens it.
 (defkeymap (visibility-mode
@@ -30,12 +31,21 @@
             :documentation "Launch an application.")
   ("e" "Super+e" open-emacs-window)
   ("t" "Super+t" start-ghostty)
-  ("f" "Super+f" open-project-files)
+  ("f" "Super+f" find-project-file)
+  ("Shift+f" "Super+Shift+f" open-project-files)
   ("p" "Super+p" visit-project)
+  ("Shift+p" "Super+Shift+p" edit-projects)
   ("a" "Super+a" associate-project)
   ("c" "Super+c" clear-project)
   ("i" "Super+i" inspect-project)
-  ("s" "Super+s" setup-project-contexts))
+  ("s" "Super+s" setup-project-contexts)
+  ("z" "Super+z" pick-zmx-session))
+
+(defkeymap (emacs-mode
+            :documentation "Do emacs things.")
+  ("e" "Super+e" visit-emacs-window)
+  ("n" "Super+n" open-emacs-window)
+  ("t" "Super+t" toggle-timeblocks))
 
 ;;;; Root
 
@@ -45,6 +55,8 @@
   "Modes"
   ("Super+h" visibility-mode) ; h for hide
   ("Super+a" "Super+Alt+p" project-mode)
+  ("Super+e" emacs-mode)
+  ("Super+Alt+f" find-project-file)
 
   "Layout"
   ("Super+Shift+b" toggle-title-bars) ; as well as orrery's Super+Ctrl+b

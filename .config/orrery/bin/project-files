@@ -1,0 +1,16 @@
+#!/bin/sh
+# project-files ROOT [hidden]: the files under ROOT as a JSON array of rows for
+# the orrery picker's rows kind: id is the absolute path, title the path
+# relative to ROOT. With "hidden", hidden files too, except .git.
+# NUL-separated all the way, so no file name can break it.
+root=${1%/}
+[ -d "$root" ] || { echo '[]'; exit 0; }
+# The hidden flag's last state, so find-project-file opens with it (each fetch
+# runs this with the flags then on).
+state=${XDG_STATE_HOME:-$HOME/.local/state}/orrery/project-files-hidden
+mkdir -p "${state%/*}"
+if [ "$2" = hidden ]; then touch "$state"; set -- --hidden --exclude .git; else rm -f "$state"; set --; fi
+fd --type f --print0 "$@" . "$root" 2>/dev/null |
+  jq -Rs --arg root "$root" '
+    split("\u0000") | map(select(length > 0)
+      | {id: ., title: ltrimstr($root + "/")})'
