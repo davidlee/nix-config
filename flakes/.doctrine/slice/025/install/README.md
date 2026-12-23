@@ -25,11 +25,11 @@ typed on the VM console.
    git -C ~ pull                       # brings these scripts
    cd ~/flakes/.doctrine/slice/025/install
    ip=192.168.64.x
-   scp install-root.sh post-install.sh nixos@$ip: && ssh -A -t nixos@$ip sudo --preserve-env=SSH_AUTH_SOCK bash install-root.sh "$(cat ~/.ssh/id_ed25519.pub)"
+   scp install-root.sh post-install.sh nixos@$ip: && ssh -A -t nixos@$ip sudo --preserve-env=SSH_AUTH_SOCK bash install-root.sh "'$(cat ~/.ssh/id_ed25519.pub)'"
    ```
 
    Already partitioned and installed by hand? Run only the tail:
-   `scp post-install.sh nixos@$ip: && ssh -t nixos@$ip sudo bash post-install.sh "$(cat ~/.ssh/id_ed25519.pub)"`
+   `scp post-install.sh nixos@$ip: && ssh -t nixos@$ip sudo bash post-install.sh "'$(cat ~/.ssh/id_ed25519.pub)'"`
 
    It partitions `/dev/vda`, installs, checks for `EFI/BOOT/BOOTAA64.EFI`, asks
    for david's password, and authorises your key for `david`. Slow: our own

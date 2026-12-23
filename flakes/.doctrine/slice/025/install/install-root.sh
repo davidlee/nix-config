@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SL-025 PHASE-04: install Gungnir from the NixOS minimal ISO, as root.
 # Run from Draupnir (see README in this directory):
-#   scp install-root.sh post-install.sh nixos@<ip>: && ssh -t nixos@<ip> sudo bash install-root.sh "$(cat ~/.ssh/id_ed25519.pub)"
+#   scp install-root.sh post-install.sh nixos@<ip>: && ssh -t nixos@<ip> sudo bash install-root.sh "'$(cat ~/.ssh/id_ed25519.pub)'"
 # Wipes /dev/vda. Prompts once: david's password.
 set -euo pipefail
 

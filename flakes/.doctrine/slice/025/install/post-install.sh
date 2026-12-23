@@ -2,7 +2,7 @@
 # SL-025 PHASE-04: after nixos-install, as root on the ISO (/mnt mounted).
 # Checks the fallback loader, sets david's password, authorises an ssh key
 # for david (Gungnir's sshd has password auth off).
-#   scp post-install.sh nixos@<ip>: && ssh -t nixos@<ip> sudo bash post-install.sh "$(cat ~/.ssh/id_ed25519.pub)"
+#   scp post-install.sh nixos@<ip>: && ssh -t nixos@<ip> sudo bash post-install.sh "'$(cat ~/.ssh/id_ed25519.pub)'"
 set -euo pipefail
 pubkey=${1:?usage: post-install.sh "<ssh public key>"}
 
