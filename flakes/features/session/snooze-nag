@@ -42,88 +42,88 @@ export PATH="$PATH:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin:$
 
 # The ladder, in minutes. Its last rung repeats for as long as you keep
 # pressing snooze, so "five minutes forever" is written by ending on 5.
-read -ra grants <<<"${SNOOZE_GRANTS:-20 15 10 5}"
+read -ra grants <<<"${SNOOZE_GRANTS:-20 15 15 10 10 5}"
 floor=${grants[-1]}
 
-absent=${SNOOZE_ABSENT:-5}  # minutes of silence that mean nobody is here
+absent=${SNOOZE_ABSENT:-10} # minutes of silence that mean nobody is here
 unit=${SNOOZE_UNIT:-60}     # seconds to a "minute"; a dry run compresses it
-night=${SNOOZE_NIGHT:-22}   # nagging hours are [night, 24) and [0, morning)
+night=${SNOOZE_NIGHT:-23}   # nagging hours are [night, 24) and [0, morning)
 morning=${SNOOZE_MORNING:-5}
 speakers=${SNOOZE_SPEAKERS:-alsa_output.usb-ZhuHai-JieLi-Technology_USB_AUDIO_20180105-01.analog-stereo}
 
 bedtime() {
-  local hour
-  hour=$(date +%-H)
-  [ "$hour" -ge "$night" ] || [ "$hour" -lt "$morning" ]
+	local hour
+	hour=$(date +%-H)
+	[ "$hour" -ge "$night" ] || [ "$hour" -lt "$morning" ]
 }
 
 # What the prompt says about how long this has been going on. This is the
 # nagging; the buttons are only the mechanism.
 tally() { # <snoozes> <minutes>
-  local now
-  now=$(date +%H:%M)
-  if [ "$1" -eq 0 ]; then
-    printf '%s. Enough.' "$now"
-  else
-    printf '%s · %d snoozes · %d min past bedtime' "$now" "$1" "$2"
-  fi
+	local now
+	now=$(date +%H:%M)
+	if [ "$1" -eq 0 ]; then
+		printf '%s. Enough.' "$now"
+	else
+		printf '%s · %d snoozes · %d min past bedtime' "$now" "$1" "$2"
+	fi
 }
 
 # The audible half of the prompt. Best effort from end to end: every way it can
 # fail ends quietly, and none of them reaches the loop's decision.
 warn() { # <minutes>
-  command -v say >/dev/null && command -v pactl >/dev/null || return 0
-  pactl list short sinks 2>/dev/null | awk -v sink="$speakers" \
-    '$2 == sink {found=1} END {exit !found}' || return 0
-  [ "$(pactl get-sink-mute "$speakers" 2>/dev/null)" = 'Mute: no' ] || return 0
-  say -d "$speakers" "Bedtime. This computer will suspend in $1 minutes if nobody answers."
+	command -v say >/dev/null && command -v pactl >/dev/null || return 0
+	pactl list short sinks 2>/dev/null | awk -v sink="$speakers" \
+		'$2 == sink {found=1} END {exit !found}' || return 0
+	[ "$(pactl get-sink-mute "$speakers" 2>/dev/null)" = 'Mute: no' ] || return 0
+	say -d "$speakers" "Bedtime. This computer will suspend in $1 minutes if nobody answers."
 }
 
 rung=0
 snoozed=0
 
 while bedtime; do
-  grant=${grants[rung]:-$floor}
+	grant=${grants[rung]:-$floor}
 
-  # Spoken, not waited on: the warning overlaps the prompt's window instead of
-  # delaying it. Reaped below, so the loop never leaves a voice behind. Its
-  # noise goes to the bit bucket — a bedside nag should not fill the journal
-  # with a sound server's complaints every five minutes.
-  warn "$absent" >/dev/null 2>&1 &
-  warning=$!
+	# Spoken, not waited on: the warning overlaps the prompt's window instead of
+	# delaying it. Reaped below, so the loop never leaves a voice behind. Its
+	# noise goes to the bit bucket — a bedside nag should not fill the journal
+	# with a sound server's complaints every five minutes.
+	warn "$absent" >/dev/null 2>&1 &
+	warning=$!
 
-  # --wait blocks until an action is pressed or the toast is closed, and
-  # --expire-time=0 keeps it up until one of those happens. `timeout` is
-  # therefore the only thing that can end this without a human, and its
-  # exit 124 is how absence is told apart from a dismissal.
-  if answer=$(timeout "$((absent * unit))" \
-    notify-send --urgency=critical --expire-time=0 --wait \
-    --action=bed="Bed now" --action=snooze="Snooze ${grant}m" \
-    "Go to bed" "$(tally "$rung" "$snoozed")"); then
-    rc=0
-  else
-    rc=$?
-  fi
-  wait "$warning" 2>/dev/null || true
-  [ "$rc" -eq 0 ] || [ "$rc" -eq 124 ] || echo "notify-send failed (rc $rc)" >&2
+	# --wait blocks until an action is pressed or the toast is closed, and
+	# --expire-time=0 keeps it up until one of those happens. `timeout` is
+	# therefore the only thing that can end this without a human, and its
+	# exit 124 is how absence is told apart from a dismissal.
+	if answer=$(timeout "$((absent * unit))" \
+		notify-send --urgency=critical --expire-time=0 --wait \
+		--action=bed="Bed now" --action=snooze="Snooze ${grant}m" \
+		"Go to bed" "$(tally "$rung" "$snoozed")"); then
+		rc=0
+	else
+		rc=$?
+	fi
+	wait "$warning" 2>/dev/null || true
+	[ "$rc" -eq 0 ] || [ "$rc" -eq 124 ] || echo "notify-send failed (rc $rc)" >&2
 
-  # Anything but a button coming back means nobody answered: the window ran
-  # out (124), or the prompt could not be drawn at all — no graphical
-  # session, no notification daemon. An unanswerable prompt is an unanswered
-  # one, and a nag that loops silently without ever suspending is precisely
-  # the failure this replaces.
-  if [ "$rc" -ne 0 ] || [ "$answer" = bed ]; then
-    systemctl suspend
-    # Pin to the floor. Whoever wakes this machine at 3am does not get
-    # twenty minutes back.
-    rung=${#grants[@]}
-    grant=$floor
-  else
-    # Anything else — the snooze button, a dismissal, an action id this
-    # script does not know — is a snooze. Nothing unexpected suspends.
-    snoozed=$((snoozed + grant))
-    rung=$((rung + 1))
-  fi
+	# Anything but a button coming back means nobody answered: the window ran
+	# out (124), or the prompt could not be drawn at all — no graphical
+	# session, no notification daemon. An unanswerable prompt is an unanswered
+	# one, and a nag that loops silently without ever suspending is precisely
+	# the failure this replaces.
+	if [ "$rc" -ne 0 ] || [ "$answer" = bed ]; then
+		systemctl suspend
+		# Pin to the floor. Whoever wakes this machine at 3am does not get
+		# twenty minutes back.
+		rung=${#grants[@]}
+		grant=$floor
+	else
+		# Anything else — the snooze button, a dismissal, an action id this
+		# script does not know — is a snooze. Nothing unexpected suspends.
+		snoozed=$((snoozed + grant))
+		rung=$((rung + 1))
+	fi
 
-  sleep "$((grant * unit))"
+	sleep "$((grant * unit))"
 done
