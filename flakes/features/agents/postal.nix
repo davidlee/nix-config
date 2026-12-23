@@ -48,7 +48,14 @@
         # Its runtime directory is $XDG_RUNTIME_DIR/postal. No
         # RuntimeDirectory=: jails mount directories below it, and systemd
         # would delete them when the broker stops.
-        Environment = database;
+        # doctrine-rv: a rally referee that reads a doctrine review ledger
+        # (postal SL-008). It runs `doctrine` from the user manager's PATH
+        # (~/.local/share/doctrine/bin).
+        Environment =
+          database
+          ++ [
+            "POSTAL_REFEREE_DOCTRINE_RV=${inputs.postal.packages.${pkgs.stdenv.hostPlatform.system}.postal-referee-doctrine-rv}/bin/postal-referee-doctrine-rv"
+          ];
         # Exit 1 is every failure, the loss of the database among them, and
         # asks for a new start; 0 is a stop somebody asked for. A user unit
         # cannot order itself after the system's postgresql.service: until it
