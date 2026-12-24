@@ -9,6 +9,14 @@
             "timeout": 3
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -31,6 +39,15 @@
             "timeout": 3
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Interrupt": [
@@ -40,6 +57,25 @@
             "type": "command",
             "command": "exec zmx-state-codex blocked",
             "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts"
           }
         ]
       }

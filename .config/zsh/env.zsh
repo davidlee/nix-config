@@ -17,7 +17,7 @@ setopt no_global_rcs
 #
 
 export EDITOR="emacsclient -t"
-export VISUAL="emacsclient"
+export VISUAL="emacsclient -c"
 export ALTERNATE_EDITOR=nvim
 export PAGER=ov
 # export MANPAGER='nvim +Man!'

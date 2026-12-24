@@ -6,7 +6,7 @@
     "allow": [],
     "defaultMode": "default"
   },
-  "model": "opus[1m]",
+  "model": "haiku",
   "hooks": {
     "Stop": [
       {
@@ -30,6 +30,15 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -47,6 +56,14 @@
             "type": "command",
             "command": "zmx-state-claude working",
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts"
           }
         ]
       }
@@ -103,6 +120,35 @@
             "type": "command",
             "command": "zmx-state-claude blocked",
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -z \"${CLAUDE_ENV_FILE:-}\" ] || printf 'export POSTAL_SOCKET=\\n' >> \"$CLAUDE_ENV_FILE\""
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.local/lib/postal/hook/postal-hook.ts",
+            "timeout": 2
           }
         ]
       }

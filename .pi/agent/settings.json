@@ -44,7 +44,7 @@
     "git:github.com/davidlee/zmux@201e817ef9a520702fd4d8c4456a71ef0c32abfa",
     "npm:pi-claude-bridge",
     "npm:@rochecompaan/pi-context-paging@0.3.11",
-    "git:github.com/davidlee/postal@1c992cde6567d9fa6e0676f7d7aa440414c234b1"
+    "git:github.com/davidlee/postal@11f2483119a5a3204b6188070f7d83be698d803f"
   ],
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.79.1",
