@@ -1,9 +1,7 @@
 (in-package #:orrery-user)
 
-;;;; Settings for the projects orrery ships (its docs/projects.md). Only a core that
-;;;; ships the project mode loads this file; on any other, projects.lisp takes its
-;;;; place. init.lisp chooses (SHIPPED-PROJECT-MODE-P). The projects are declared in
-;;;; ~/.config/projects/projects.lisp, orrery's default.
+;;;; Settings for the projects orrery ships (its docs/projects.md). The projects are
+;;;; declared in ~/.config/projects/projects.lisp, orrery's default.
 
 (setf *editor* 'emacs-editor
       *file-manager* "strata"

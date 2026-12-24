@@ -1,8 +1,7 @@
 (in-package #:orrery-user)
 
-;;;; What is the user's own on any core: pickers, Emacs and zmx. The current
-;;;; project comes from CURRENT-PROJECT-ID and CURRENT-WORKING-DIRECTORY: orrery's,
-;;;; or projects.lisp's on a core that does not ship the project mode.
+;;;; My own pickers, Emacs and zmx. The current project comes from orrery's
+;;;; CURRENT-PROJECT-ID and CURRENT-WORKING-DIRECTORY.
 
 (defun shell-quote (string) (uiop:escape-shell-token string))
 

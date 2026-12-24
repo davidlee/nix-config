@@ -109,18 +109,10 @@
 (setf *double-click-interval* 220) ; ms: a double-click on a title (default 300)
 
 
-;; Projects: orrery's own where the running core ships them, else the prototype's.
-;; Whole files are chosen: this package inherits what orrery exports, so an old
-;; definition would replace the shipped one of its name.
-(defun shipped-project-mode-p ()
-  "Whether the running core ships the project mode: orrery exports PROJECT-MODE."
-  (eq :external (nth-value 1 (find-symbol "PROJECT-MODE" (find-package "ORRERY")))))
-
 ;; One compilation unit: each file calls functions the other defines.
 (with-compilation-unit ()
   (load (merge-pathnames "integrations.lisp" *load-pathname*))
-  (load (merge-pathnames (if (shipped-project-mode-p) "project-settings.lisp" "projects.lisp")
-                         *load-pathname*)))
+  (load (merge-pathnames "project-settings.lisp" *load-pathname*)))
 (load (merge-pathnames "desktop.lisp" *load-pathname*))
 
 ;;;; Shell commands, ported from ~/.config/umbriel/keybinds. Their keys are

@@ -26,13 +26,10 @@
   ("t" "Super+t" toggle-title-bars)
   ("g" "Super+g" toggle-gaps))
 
-;; Super+a opens it. The mode is orrery's, and this adds to it; a core that does not
-;; ship one takes the prototype's, with its Super+Return.
-(if (shipped-project-mode-p)
-    (bind-keys project-mode
-      ("p" "Super+p" pick-project-place) ; one list, in place of orrery's two
-      ("z" "Super+z" pick-zmx-session))
-    (load (merge-pathnames "project-mode.lisp" *load-pathname*)))
+;; Super+a opens it. The mode is orrery's, and this adds to it.
+(bind-keys project-mode
+  ("p" "Super+p" pick-project-place) ; one list, in place of orrery's two
+  ("z" "Super+z" pick-zmx-session))
 
 (defkeymap (emacs-mode
             :documentation "Do emacs things.")
