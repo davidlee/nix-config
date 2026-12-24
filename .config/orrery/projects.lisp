@@ -246,13 +246,15 @@ goes to exec, so no ~ and no type borrowed from this file's .lisp.")
 
 (defun config-script (name) (concatenate 'string *config-bin* name))
 
-(defun open-picker (prompt source &key flags actions action refresh paged)
+(defun open-picker (prompt source &key flags actions action refresh paged preview)
   "Open the rows picker. SOURCE, ACTIONS and ACTION are argument lists; ACTIONS
 lists the actions of a chosen row; FLAGS are (KEY ARG LABEL [ON]) toggles, each
 adding ARG to SOURCE while on, and on at open when ON. PAGED supplies a
-private output directory after the flags for a source that writes pages."
+private output directory after the flags for a source that writes pages.
+PREVIEW is a command receiving the selected row's id; use the wide panel."
   (flet ((argv (list) (coerce list 'vector)))
-    (spawn (format nil "noctalia msg panel-open orrery/picker:pick ~A"
+    (spawn (format nil "noctalia msg panel-open orrery/picker:~A ~A"
+                   (if preview "pick-preview" "pick")
                    (shell-quote
                     (com.inuoe.jzon:stringify
                      (apply #'project-json-object
@@ -260,6 +262,7 @@ private output directory after the flags for a source that writes pages."
                             "source" (argv source) "action" (argv action)
                             (append
                              (and actions (list "actions" (argv actions)))
+                             (and preview (list "preview" (argv preview)))
                              (and flags
                                   (list "flags"
                                         (map 'vector (lambda (flag)
@@ -367,8 +370,51 @@ records it)."
 ;;;; Pick a zmx session, of the current project or all of them, and act on it: go
 ;;;; to it (the window tagged with it, else a new terminal attached to it), attach
 ;;;; in a new terminal, or kill it. bin/zmx-rows lists the sessions, refreshed
-;;;; every 2 s. A prototype of orrery IMP-211. A window is tagged, attribute "zmx",
-;;;; when a session is attached from here; one attached any other way is not found.
+;;;; every 2 s. A prototype of orrery IMP-211. bin/zmx-preview shows the most
+;;;; recently focused capturable terminal or the session's scrollback. Terminals
+;;;; opened through the picker are tagged "zmx". Older Ghostty windows can
+;;;; identify a session by the exact name in zmux's "NAME | ..." title.
+;;;; A ▣ beside a session means Orrery has an open window for it.
+
+(defun zmx-window-sessions (window)
+  "Names of the zmx sessions WINDOW identifies by attribute or Ghostty title."
+  (let ((tag (cdr (assoc "zmx" (orrery.wm:window-attributes window) :test #'string=))))
+    (cond ((stringp tag) (list tag))
+          (tag tag)
+          ((equal (window-app-id window) "com.mitchellh.ghostty")
+           (let ((title (window-title window)))
+             (when title
+               (list (subseq title 0 (search " | " title)))))))))
+
+(defquery zmx-open-windows ()
+  "Session names for open Orrery windows, one per association."
+  (:fields (id :string))
+  (:line id)
+  (loop for window in (orrery.wm:attachable-windows *wm*)
+        append (loop for name in (zmx-window-sessions window)
+                     collect (list :id name))))
+
+(defun zmx-preview-window (name)
+  "The capturable terminal for NAME most recently focused by the querying seat."
+  (let ((windows (remove-if-not
+                  (lambda (window)
+                    (and (orrery.wm:window-identifier window)
+                         (member name (zmx-window-sessions window) :test #'string=)))
+                  (orrery.wm:attachable-windows *wm*))))
+    (or (loop for occurrence in (orrery.wm:seat-history (orrery.wm:current-seat))
+              for window = (orrery.model:occurrence-window occurrence)
+              when (member window windows :test #'eq) return window)
+        (first windows))))
+
+(defquery zmx-preview-target ((name string))
+  "Capture details for NAME's most recently focused terminal."
+  (:fields (identifier :string) (width :integer) (height :integer))
+  (:line identifier width height)
+  (let ((window (zmx-preview-window name)))
+    (when window
+      (multiple-value-bind (width height) (orrery.wm:window-size window)
+        (list (list :identifier (orrery.wm:window-identifier window)
+                    :width width :height height))))))
 
 (defcommand pick-zmx-session ()
   "Pick a zmx session of the current project (ctrl+o: all), or of all when the
@@ -380,6 +426,7 @@ context has none, then act on it (GO-TO-ZMX-SESSION)."
                  :flags (and project '(("ctrl+o" "all" "all")))
                  :actions '("orrery" "--json" "zmx-actions")
                  :action '("orrery" "go-to-zmx-session")
+                 :preview (list (config-script "zmx-preview"))
                  :refresh 2)))
 
 (defquery zmx-actions ((name string))

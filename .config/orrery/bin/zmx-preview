@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Config prototype: preview SESSION. Keep terminal history local and bounded.
+set -euo pipefail
+[[ $# == 1 ]] || exit 2
+session=$1
+# The config query returns the most recently focused capturable terminal.
+capture=$(
+    timeout 1 orrery --json zmx-preview-target "$session" 2>/dev/null |
+        jq -c 'first(.[] | ["window", .identifier, (.width | tostring), (.height | tostring)]) // null'
+) || capture=null
+# Recent zmx supports bounded history. Older builds can still supply history.
+history=$(
+    timeout 2 env ZMX_SESSION_PREFIX= zmx history --scrollback 30 "$session" 2>/dev/null |
+        tail -n 80
+) || history=$(
+    timeout 2 env ZMX_SESSION_PREFIX= zmx history "$session" 2>/dev/null |
+        tail -n 80
+) || history=
+jq -n --argjson capture "$capture" --arg text "$history" '
+  {capture: $capture, text: $text} | with_entries(select(.value != null and .value != ""))'
