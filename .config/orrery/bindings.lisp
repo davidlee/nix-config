@@ -45,6 +45,10 @@
             :documentation "Do emacs things.")
   ("e" "Super+e" visit-emacs-window)
   ("n" "Super+n" open-emacs-window)
+  ;; The project's frame for each, found again by its tag
+  ("d" "Super+d" visit-emacs-dired)
+  ("f" "Super+f" visit-emacs-find-file)
+  ("g" "Super+g" visit-emacs-ripgrep)
   ("t" "Super+t" toggle-timeblocks))
 
 ;;;; Root

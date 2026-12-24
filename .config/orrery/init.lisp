@@ -133,6 +133,8 @@
                  "Capture a region and annotate it in satty.")
   (annotate-screen "~/.config/umbriel/scripts/screenshot screen"
                    "Capture the screen and annotate it in satty.")
+  (toggle-timeblocks "noctalia msg panel-toggle davidlee/timeblocks:schedule"
+                     "Show or hide today's timeblocks.")
   (toggle-quick-terminal "ghostty +toggle-quick-terminal"
                          "Toggle ghostty's quick terminal.")
   (rescue-terminal "systemd-run --user --scope --slice=session.slice --quiet kitty --class emergency-htop -o initial_window_width=120c -o initial_window_height=40c -e htop"
@@ -183,11 +185,7 @@
   (orrery:start :display "wayland-1")   ; the name `just nested` printed
   (mapc #'orrery:spawn *services*))
 
-;;;; slynk, when run as the session WM (scripts/session.lisp → orrery:main).
-;;;; Loaded from SLY instead, slynk is already here and this does nothing.
-;;;; $XDG_DATA_HOME/sly links to the SLY your Emacs loads (Home Manager,
-;;;; flakes features/editor/emacs.nix), so this slynk matches it across updates.
-(unless (find-package "SLYNK")
-  (asdf:load-asd (uiop:xdg-data-home "sly/slynk/slynk.asd"))
-  (asdf:load-system "slynk")
-  (uiop:symbol-call '#:slynk '#:create-server :port 4008 :dont-close t))
+;;;; slynk: orrery starts it before anything else when ORRERY_SLYNK_PORT is set,
+;;;; as river's init sets it (~/.config/river/init), so Emacs can attach even if
+;;;; this file hangs. Not started here: a fixed port would clash with the live
+;;;; session's under promotion's config check (orrery IMP-179).

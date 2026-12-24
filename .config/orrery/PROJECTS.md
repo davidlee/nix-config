@@ -19,6 +19,12 @@ Super+a opens project mode. The next key can be pressed with Super held.
 | p | Visit a project, choose an associated context, or name a new one |
 | s | Set up the named project contexts declared in `init.lisp` |
 
+Super+e opens Emacs mode. `e` focuses an Emacs frame in the current context
+(or cycles through its frames when one already has focus), including frames
+attached to this context or presented by its embeds. If there are none,
+`visit-emacs-window` opens a new frame using the context's project directory
+when available. `n` always opens a new frame. `t` toggles timeblocks.
+
 The registered commands also work through the `orrery` CLI. For example,
 `orrery associate-project orrery`, `orrery project-association` and
 `orrery visit-project postal`. The REPL equivalents are `(associate-project

@@ -157,6 +157,14 @@ all. A rerun keeps the contexts and their other attributes, setting only the pro
                (format nil "ghostty --working-directory=~A" (uiop:escape-shell-token directory))
                "ghostty"))))
 
+(defun go-to-tagged-window (key value command app-id)
+  "Focus the window whose attribute KEY is VALUE, or run COMMAND and tag the window
+it opens so. APP-ID is that window's: no other new window waits to be recognised."
+  (let ((window (first (windows-with-attribute key value))))
+    (if window
+        (focus-window window)
+        (spawn command :attributes (list (cons key value)) :app-id app-id))))
+
 (defcommand open-emacs-window ()
   "Open an Emacs frame, visiting the current project's working directory in Dired."
   (let ((directory (current-working-directory)))
@@ -182,6 +190,40 @@ all. A rerun keeps the contexts and their other attributes, setting only the pro
     (if windows
         (focus-window (orrery.model:cycle-after windows (orrery.commands::focused-window)))
         (open-emacs-window))))
+
+(defun emacs-frame-running (form directory)
+  "The command that opens an Emacs frame and evaluates FORM, Emacs Lisp text, there
+in DIRECTORY. The daemon makes the frame, so only its activation token can tell
+orrery which spawn it came from. Emacs sends that only when it raises a visible
+frame, which --eval does not do by itself: wait for the frame to show, and raise
+it before FORM, which may wait at a prompt."
+  (format nil "emacsclient -nc --eval ~A"
+          (shell-quote
+           (format nil "(run-at-time 0 nil (lambda (frame) ~
+                         (with-timeout (0.3) (while (not (frame-visible-p frame)) (sleep-for 0.01))) ~
+                         (select-frame-set-input-focus frame) ~
+                         (let ((default-directory ~S)) ~A)) ~
+                         (selected-frame))"
+                   (concatenate 'string (string-right-trim "/" (or directory "~")) "/")
+                   form))))
+
+(defun go-to-emacs-frame (role form)
+  "Focus the current project's Emacs frame for ROLE, or open one that evaluates FORM.
+Its tag is the attribute \"emacs\": ROLE, then the project's ID if there is one."
+  (go-to-tagged-window "emacs" (format nil "~A~@[ ~A~]" role (current-project-id))
+                       (emacs-frame-running form (current-working-directory)) "emacs"))
+
+(defcommand visit-emacs-dired ()
+  "Go to the project's Dired frame, or open one."
+  (go-to-emacs-frame "dired" "(dired default-directory)"))
+
+(defcommand visit-emacs-find-file ()
+  "Go to the project's find-file frame, or open one and pick a file."
+  (go-to-emacs-frame "find-file" "(project-find-file)"))
+
+(defcommand visit-emacs-ripgrep ()
+  "Go to the project's search frame, or open one and search with consult-ripgrep."
+  (go-to-emacs-frame "ripgrep" "(consult-ripgrep default-directory)"))
 
 (defcommand open-project-files ()
   "Open Strata in the current project's working directory."
@@ -320,11 +362,10 @@ records it)."
         (notify "No project root for this context"))))
 
 ;;;; Pick a zmx session, of the current project or all of them, and act on it: go
-;;;; to it (its window when one is titled by it, else a new terminal attached to
-;;;; it), attach in a new terminal, or kill it. bin/zmx-rows lists the sessions,
-;;;; refreshed every 2 s. A prototype of orrery IMP-211. zmux titles start "NAME | ";
-;;;; pi's titles do not start with the session name, so its sessions always get a
-;;;; new terminal.
+;;;; to it (the window tagged with it, else a new terminal attached to it), attach
+;;;; in a new terminal, or kill it. bin/zmx-rows lists the sessions, refreshed
+;;;; every 2 s. A prototype of orrery IMP-211. A window is tagged, attribute "zmx",
+;;;; when a session is attached from here; one attached any other way is not found.
 
 (defcommand pick-zmx-session ()
   "Pick a zmx session of the current project (ctrl+o: all), or of all when the
@@ -352,13 +393,12 @@ context has none, then act on it (GO-TO-ZMX-SESSION)."
 
 (defcommand go-to-zmx-session ((name string) (action string))
   "Do ACTION (go, attach or kill) to the zmx session NAME."
-  (let ((quoted (shell-quote name)))
-    (spawn (cond ((string= action "go")
-                  (format nil "id=$(orrery --json windows | jq -r --arg n ~A '[.[] | select(.title == $n or (.title | startswith($n + \" \")))][0].id // empty'); if [ -n \"$id\" ]; then orrery focus-window \"@$id\"; else ~A; fi"
-                          quoted (zmx-attach name)))
-                 ((string= action "attach") (zmx-attach name))
-                 ((string= action "kill") (format nil "zmx kill ~A" quoted))
-                 (t (refuse "No zmx action ~S." action))))))
+  (let ((terminal "com.mitchellh.ghostty"))
+    (cond ((string= action "go") (go-to-tagged-window "zmx" name (zmx-attach name) terminal))
+          ((string= action "attach")
+           (spawn (zmx-attach name) :attributes (list (cons "zmx" name)) :app-id terminal))
+          ((string= action "kill") (spawn (format nil "zmx kill ~A" (shell-quote name))))
+          (t (refuse "No zmx action ~S." action)))))
 
 (defcommand edit-projects ()
   "Open the project declarations, *PROJECT-REGISTRY-FILE*, in Emacs. Reload
