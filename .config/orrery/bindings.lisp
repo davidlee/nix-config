@@ -64,6 +64,7 @@
   "Applications"
   ("Super+Shift+Return" start-firefox)
   ("Super+Ctrl+Return" pick-firefox-tab)
+  ("Super+k" pick-firefox-history)
   ("Ctrl+Shift+grave" toggle-quick-terminal)
   ("Super+Ctrl+Delete" rescue-terminal)
   ;; Raise or run, as umbriel's apps.toml: cycle an app's windows in a stable

@@ -23,3 +23,11 @@
   (call-in-wm #'leave-keymap)
   (let ((tabs (config-script "firefox-tabs")))
     (open-picker "Firefox tabs" (list tabs) :action (list tabs))))
+
+(defcommand pick-firefox-history ()
+  "Search Firefox history. Shift+Enter always opens a new window."
+  (call-in-wm #'leave-keymap)
+  (let ((history (config-script "firefox-tabs")))
+    (open-picker "Firefox history" (list history "search")
+                 :query-source t :action (list history "visit")
+                 :alternate (list history "new-window"))))

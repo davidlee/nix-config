@@ -31,7 +31,7 @@ goes to exec, so no ~ and no type borrowed from this file's .lisp.")
   "The JSON object of FIELDS, a name and a value for each."
   (alexandria:plist-hash-table fields :test #'equal))
 
-(defun open-picker (prompt source &key flags actions action refresh paged preview)
+(defun open-picker (prompt source &key flags actions action refresh paged preview query-source alternate)
   "Open the rows picker. SOURCE, ACTIONS and ACTION are argument lists; ACTIONS
 lists the actions of a chosen row; FLAGS are (KEY ARG LABEL [ON]) toggles, each
 adding ARG to SOURCE while on, and on at open when ON. PAGED supplies a
@@ -55,6 +55,8 @@ PREVIEW is a command receiving the selected row's id; use the wide panel."
                                                                     "label" (third flag)
                                                                     "on" (and (fourth flag) t)))
                                              flags)))
+                             (and query-source (list "querySource" t))
+                             (and alternate (list "alternate" (argv alternate)))
                              (and refresh (list "refresh" refresh))
                              (and paged (list "paged" t))))))))))
 

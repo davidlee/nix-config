@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Noctalia rows for live Firefox tabs. Only the session ID leaves the panel."""
+"""Noctalia rows for Firefox tabs and history. Select by opaque ID."""
 import json
 import os
 import socket
@@ -8,7 +8,8 @@ import subprocess
 import sys
 
 
-def rows(tabs):
+def rows(tabs, history=False):
+    urls = set()
     result = []
     seen = set()
     for tab in tabs:
@@ -22,6 +23,11 @@ def rows(tabs):
         if not isinstance(url, str) or not url.startswith(("https://", "http://")):
             continue
         title = " ".join((tab.get("title") or "").split()) or url
+        if history:
+            if url not in urls:
+                urls.add(url)
+                result.append(dict(id=key, title=title, subtitle=url))
+            continue
         window = str(tab["window_id"])
         result.append(dict(id=key, title=title, subtitle=url,
                            tag=("● " if tab.get("active") else "") + "Window " + window))
@@ -61,10 +67,10 @@ def owner(state, window_id):
     return matches[0]["id"]
 
 
-def focus(key):
+def focus(command, key, *flags):
     with desktop() as (_, events):
         initial = snapshot(events)
-    response = subprocess.check_output(["panopticon", "focus-tab", key, "--json"],
+    response = subprocess.check_output(["panopticon", command, key, *flags, "--json"],
                                        timeout=5, stderr=subprocess.DEVNULL)
     result = json.loads(response)
     if (result["selected"] is not True or result["marker"] is not None
@@ -73,10 +79,11 @@ def focus(key):
     # Selection can move a tab to a different owner than the list recorded.
     # Resolve the returned owner afresh; do not guess if a window came or went.
     browser = result["window_id"]
-    selected = owner(initial, browser)
+    previous = owner(initial, browser) if command == "focus-tab" else None
     with desktop() as (_, events):
         state = snapshot(events)
-        if state["started"] != initial["started"] or owner(state, browser) != selected:
+        selected = owner(state, browser)
+        if state["started"] != initial["started"] or (previous and previous != selected):
             raise ValueError("Firefox owner changed")
     with desktop("focus-window", "@" + selected) as (_, reply):
         if "ok" not in json.loads(reply.readline()):
@@ -96,7 +103,16 @@ def main(args):
                                         timeout=3, stderr=subprocess.DEVNULL)
         print(json.dumps(rows(json.loads(reply)), ensure_ascii=False))
     elif len(args) == 1 and args[0] and not args[0].startswith("-"):
-        focus(args[0])
+        focus("focus-tab", args[0])
+    elif len(args) == 2 and args[0] == "search":
+        command = ["panopticon", "history-search", "--json", "--start-time", "0"]
+        if args[1]:
+            command.extend(["--", args[1]])
+        reply = subprocess.check_output(command, timeout=3, stderr=subprocess.DEVNULL)
+        print(json.dumps(rows(json.loads(reply), history=True), ensure_ascii=False))
+    elif len(args) == 2 and args[0] in ("visit", "new-window"):
+        flags = ["--new-window"] if args[0] == "new-window" else []
+        focus("history-select", args[1], *flags)
     else:
         sys.exit("firefox-tabs [TAB_ID]")
 
@@ -105,6 +121,12 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except (ValueError, OSError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
+        if len(sys.argv) == 3:
+            if sys.argv[1] == "search":
+                sys.exit("Firefox history search unavailable")
+            message = "Visit unconfirmed. Check Firefox before trying again."
+            subprocess.run(["notify-send", "Firefox history", message], check=False)
+            sys.exit(1)
         message = ("Cannot visit tab. Reopen the picker to refresh Firefox tabs."
                    if sys.argv[1:] else "Firefox tab bridge unavailable or returned invalid data.")
         print(message, file=sys.stderr)
