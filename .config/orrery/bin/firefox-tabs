@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Noctalia rows for live Firefox tabs. Only the session ID leaves the panel."""
+import json
+import os
+import socket
+from contextlib import contextmanager
+import subprocess
+import sys
+
+
+def rows(tabs):
+    result = []
+    seen = set()
+    for tab in tabs:
+        key = tab["id"]
+        if not isinstance(key, str) or not key or key.startswith("-") or "\0" in key or key in seen:
+            raise ValueError("Invalid tab identity")
+        seen.add(key)
+        if tab.get("incognito") or tab.get("private"):
+            continue
+        url = tab.get("url") or ""
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+            continue
+        title = " ".join((tab.get("title") or "").split()) or url
+        window = str(tab["window_id"])
+        result.append(dict(id=key, title=title, subtitle=url,
+                           tag=("● " if tab.get("active") else "") + "Window " + window))
+    return result
+
+
+@contextmanager
+def desktop(cmd="subscribe", *args):
+    path = os.getenv("ORRERY_SOCKET") or os.path.join(
+        os.environ["XDG_RUNTIME_DIR"], "orrery-" + os.environ["WAYLAND_DISPLAY"] + ".sock")
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(1)
+        sock.connect(path)
+        sock.sendall(json.dumps(dict(cmd=cmd, args=args) if args else dict(cmd=cmd)).encode() + b"\n")
+        with sock.makefile("rb") as stream:
+            yield sock, stream
+
+
+def snapshot(stream):
+    state = json.loads(stream.readline())
+    if state.get("event") != "snapshot":
+        raise ValueError("No desktop snapshot")
+    return state
+
+
+def owner(state, window_id):
+    # Foxmacs tags each Firefox toplevel with its WebExtension window ID.
+    # The ID is scoped to one browser, so refuse collisions across profiles.
+    if type(window_id) is not int or window_id <= 0:
+        raise ValueError("Invalid Firefox window ID")
+    prefix = f"[ff:{window_id}] "
+    matches = [w for w in state["windows"]
+               if w.get("app_id") in ("firefox", "firefox-devedition", "org.mozilla.firefox")
+               and (w.get("title") or "").startswith(prefix)]
+    if len(matches) != 1:
+        raise ValueError("Missing or ambiguous Foxmacs window")
+    return matches[0]["id"]
+
+
+def focus(key):
+    with desktop() as (_, events):
+        initial = snapshot(events)
+    response = subprocess.check_output(["panopticon", "focus-tab", key, "--json"],
+                                       timeout=5, stderr=subprocess.DEVNULL)
+    result = json.loads(response)
+    if (result["selected"] is not True or result["marker"] is not None
+            or result.get("foxmacs_tagged") is not True):
+        raise ValueError("Expected selection with title markers disabled")
+    # Selection can move a tab to a different owner than the list recorded.
+    # Resolve the returned owner afresh; do not guess if a window came or went.
+    browser = result["window_id"]
+    selected = owner(initial, browser)
+    with desktop() as (_, events):
+        state = snapshot(events)
+        if state["started"] != initial["started"] or owner(state, browser) != selected:
+            raise ValueError("Firefox owner changed")
+    with desktop("focus-window", "@" + selected) as (_, reply):
+        if "ok" not in json.loads(reply.readline()):
+            raise RuntimeError("Focus refused")
+    with desktop() as (_, current):
+        state = snapshot(current)
+        focus = state["focus"]
+        if (state["started"] != initial["started"] or owner(state, browser) != selected
+                or focus.get("locked") or focus.get("layer")
+                or (focus.get("window") or {}).get("id") != selected):
+            raise RuntimeError("Focus unconfirmed")
+
+
+def main(args):
+    if not args:
+        reply = subprocess.check_output(["panopticon", "tabs", "--json"],
+                                        timeout=3, stderr=subprocess.DEVNULL)
+        print(json.dumps(rows(json.loads(reply)), ensure_ascii=False))
+    elif len(args) == 1 and args[0] and not args[0].startswith("-"):
+        focus(args[0])
+    else:
+        sys.exit("firefox-tabs [TAB_ID]")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (ValueError, OSError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
+        message = ("Cannot visit tab. Reopen the picker to refresh Firefox tabs."
+                   if sys.argv[1:] else "Firefox tab bridge unavailable or returned invalid data.")
+        print(message, file=sys.stderr)
+        if sys.argv[1:]:
+            subprocess.run(["notify-send", "Firefox tabs", message], check=False)
+        sys.exit(1)

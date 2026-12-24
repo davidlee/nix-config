@@ -11,7 +11,7 @@
 ;; here. A name orrery does not export is written with its package, so each one
 ;; shows as a gap (orrery CHR-030).
 (defpackage #:orrery-user
-  (:use #:cl #:orrery))
+            (:use #:cl #:orrery))
 (in-package #:orrery-user)
 
 ;; Load the default binds to reset the keymap to them at the REPL. Off: the
@@ -67,16 +67,16 @@
  :bar-minimised '("#4a2f2a" "#b89890") ; a minimised window's bar or tab
 
  :pinned `(:bar-focused ("#af3a03" "#ffffff")  ; a pinned window's bars: dark
-           :bar-active ("#5c2c10" "#b8a090")   ;   orange, and a pin before
-           :bar-inactive ("#3a2010" "#999988") ;   each title (nf-oct-pin)
-           :title-badge ,(format nil "~C " (code-char #xF435)))
+                        :bar-active ("#5c2c10" "#b8a090")   ;   orange, and a pin before
+                        :bar-inactive ("#3a2010" "#999988") ;   each title (nf-oct-pin)
+                        :title-badge ,(format nil "~C " (code-char #xF435)))
  ;; ^ changes laid over this style for the pinned context alone: any setting
  ;;   but :inner-gap, :nested-gap and :title-bars, which a context sets itself.
 
  :pinned `(:bar-focused ("#af3a03" "#ffffff")  ; a pinned window's bars: dark
-           :bar-active ("#5c2c10" "#b8a090")   ;   orange, and a pin before
-           :bar-inactive ("#3a2010" "#999988") ;   each title (nf-oct-pin)
-           :title-badge ,(format nil "~C " (code-char #xF435)))
+                        :bar-active ("#5c2c10" "#b8a090")   ;   orange, and a pin before
+                        :bar-inactive ("#3a2010" "#999988") ;   each title (nf-oct-pin)
+                        :title-badge ,(format nil "~C " (code-char #xF435)))
  ;; ^ changes laid over this style for the pinned context alone: any setting
  ;;   but :inner-gap, :nested-gap and :title-bars, which a context sets itself.
 
@@ -110,26 +110,27 @@
 
 
 (load (merge-pathnames "projects.lisp" *load-pathname*))
+(load (merge-pathnames "desktop.lisp" *load-pathname*))
 
 ;;;; Shell commands, ported from ~/.config/umbriel/keybinds. Their keys are
 ;;;; in bindings.lisp.
 
 (define-shell-commands
-  (start-firefox "firefox" "Start a browser, firefox.")
-  (toggle-vicinae "vicinae toggle" "Show vicinae's launcher, or hide it.")
-  (toggle-audio-sink "~/.config/umbriel/scripts/toggle-audio-sink"
-                     "Switch the default sink between speakers and headphones.")
-  (toggle-dictation "~/.local/bin/dictate toggle" "Start or stop streaming dictation.")
-  (annotate-area "~/.config/umbriel/scripts/screenshot area"
-                 "Capture a region and annotate it in satty.")
-  (annotate-screen "~/.config/umbriel/scripts/screenshot screen"
-                   "Capture the screen and annotate it in satty.")
-  (toggle-timeblocks "noctalia msg panel-toggle davidlee/timeblocks:schedule"
-                     "Show or hide today's timeblocks.")
-  (toggle-quick-terminal "ghostty +toggle-quick-terminal"
-                         "Toggle ghostty's quick terminal.")
-  (rescue-terminal "systemd-run --user --scope --slice=session.slice --quiet kitty --class emergency-htop -o initial_window_width=120c -o initial_window_height=40c -e htop"
-                   "htop in session.slice, which oom.nix protects from app.slice hogs."))
+ (start-firefox "firefox" "Start a browser, firefox.")
+ (toggle-vicinae "vicinae toggle" "Show vicinae's launcher, or hide it.")
+ (toggle-audio-sink "~/.config/umbriel/scripts/toggle-audio-sink"
+                    "Switch the default sink between speakers and headphones.")
+ (toggle-dictation "~/.local/bin/dictate toggle" "Start or stop streaming dictation.")
+ (annotate-area "~/.config/umbriel/scripts/screenshot area"
+                "Capture a region and annotate it in satty.")
+ (annotate-screen "~/.config/umbriel/scripts/screenshot screen"
+                  "Capture the screen and annotate it in satty.")
+ (toggle-timeblocks "noctalia msg panel-toggle davidlee/timeblocks:schedule"
+                    "Show or hide today's timeblocks.")
+ (toggle-quick-terminal "ghostty +toggle-quick-terminal"
+                        "Toggle ghostty's quick terminal.")
+ (rescue-terminal "systemd-run --user --scope --slice=session.slice --quiet kitty --class emergency-htop -o initial_window_width=120c -o initial_window_height=40c -e htop"
+                  "htop in session.slice, which oom.nix protects from app.slice hogs."))
 
 ;; Super+w (cycle-rule) steps through *RULES*; overlay is reached by Super+o o.
 ;; Also the rule a new cell's root starts with is the first, unchanged.
@@ -145,19 +146,19 @@
 ;; An app id's case varies with the toolkit and with Wayland or XWayland, so
 ;; APP-ID, a string or a list of them, matches ignoring case.
 (define-pad "music" :app-id "spotify" :command "spotify"
-  :box '(1/8 1/8 3/4 3/4))
+            :box '(1/8 1/8 3/4 3/4))
 (define-pad "passwords" :app-id '("1password" "com.onepassword.OnePassword")
-  :command "1password" :box '(1/4 1/6 1/2 2/3))
+            :command "1password" :box '(1/4 1/6 1/2 2/3))
 (define-pad "signal" :app-id "signal" :command "signal-desktop"
-  :box '(2/8 2/8 3/5 3/5))
+            :box '(2/8 2/8 3/5 3/5))
 (define-pad "email" :app-id "com-fastmail-fastmail" :command "fastmail"
-  :box '(2/8 2/8 3/5 3/5))
+            :box '(2/8 2/8 3/5 3/5))
 (define-pad "discord" :app-id "discord" :command "discord"
-  :box '(2/8 2/8 3/5 3/5))
+            :box '(2/8 2/8 3/5 3/5))
 (define-pad "notes" :app-id "com.system76.CosmicEdit" :command "cosmic-edit"
-  :box '(2/8 2/8 3/5 3/5))
+            :box '(2/8 2/8 3/5 3/5))
 (define-pad "clock" :app-id "clock.clock.clock" :command "~/.local/bin/clock"
-  :box '(1/5 1/5 1/5 1/5))
+            :box '(1/5 1/5 1/5 1/5))
 ;; "free" has no definition: it launches nothing and claims nothing, and holds
 ;; whatever (send-to-pad "free") puts there.
 
@@ -166,10 +167,10 @@
 (load (merge-pathnames "bindings.lisp" *load-pathname*))
 
 (defparameter *services*
-  '("noctalia"
-    "vicinae server"
-    "1password --silent"
-    "signal-desktop"))
+              '("noctalia"
+                "vicinae server"
+                "1password --silent"
+                "signal-desktop"))
 
 ;; Start orrery and its services only if orrery isn't running yet.
 (unless orrery:*wm*

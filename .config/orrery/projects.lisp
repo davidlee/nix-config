@@ -213,17 +213,40 @@ Its tag is the attribute \"emacs\": ROLE, then the project's ID if there is one.
   (go-to-tagged-window "emacs" (format nil "~A~@[ ~A~]" role (current-project-id))
                        (emacs-frame-running form (current-working-directory)) "emacs"))
 
+(defparameter *emacs-dired-helper*
+  (namestring (merge-pathnames "bin/orrery-dired.el" *load-truename*)))
+
 (defcommand visit-emacs-dired ()
   "Go to the project's Dired frame, or open one."
-  (go-to-emacs-frame "dired" "(dired default-directory)"))
+  (let* ((role (format nil "dired~@[ ~A~]" (current-project-id)))
+         (window (find-if (lambda (window)
+                            (assoc "emacs-frame" (orrery.wm:window-attributes window)
+                                   :test #'string=))
+                          (windows-with-attribute "emacs" role))))
+    (if window
+        (focus-window window)
+        (let* ((id (orrery.model:nanoid :size 20))
+               (form (format nil "(progn (unless (featurep 'orrery-dired) (load ~S nil t)) (orrery-dired-open ~S))"
+                             *emacs-dired-helper* id)))
+          (spawn (emacs-frame-running form (current-working-directory))
+                 :attributes (list (cons "emacs" role) (cons "emacs-frame" id))
+                 :app-id "emacs")))))
 
 (defcommand visit-emacs-find-file ()
   "Go to the project's find-file frame, or open one and pick a file."
   (go-to-emacs-frame "find-file" "(project-find-file)"))
 
 (defcommand visit-emacs-ripgrep ()
-  "Go to the project's search frame, or open one and search with consult-ripgrep."
-  (go-to-emacs-frame "ripgrep" "(consult-ripgrep default-directory)"))
+  "Start a fresh Consult ripgrep search at the current project's root."
+  (let ((root (current-working-directory)))
+    (if root
+        (spawn (emacs-frame-running
+                "(condition-case nil
+                     (consult-ripgrep default-directory)
+                   (quit (when (frame-live-p frame) (delete-frame frame t))))"
+                root)
+               :app-id "emacs")
+        (notify "No project root for this context"))))
 
 (defcommand open-project-files ()
   "Open Strata in the current project's working directory."

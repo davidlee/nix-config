@@ -45,6 +45,7 @@
 (defkeymap (emacs-mode
             :documentation "Do emacs things.")
   ("e" "Super+e" visit-emacs-window)
+  ("b" "Super+b" pick-desktop)
   ("n" "Super+n" open-emacs-window)
   ("j" "Super+j" open-emacs-journal)
   ;; The project's frame for each, found again by its tag
@@ -74,6 +75,7 @@
   "Applications"
   ("Super+Return" start-ghostty)
   ("Super+Shift+Return" start-firefox)
+  ("Super+Ctrl+Return" pick-firefox-tab)
   ("Ctrl+Shift+grave" toggle-quick-terminal)
   ("Super+Ctrl+Delete" rescue-terminal)
   ;; Raise or run, as umbriel's apps.toml: cycle an app's windows in a stable

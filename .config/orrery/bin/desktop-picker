@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Noctalia rows protocol. Emacs owns the targets; Tab reads only the row key."""
+import base64
+import json
+import subprocess
+import sys
+
+
+def editor(args):
+    payload = base64.b64encode(json.dumps(args).encode()).decode()
+    form = f'(progn (require \'orrery-switch) (orrery-switch-picker "{payload}"))'
+    reply = subprocess.run(["emacsclient", "-e", form], text=True,
+                           capture_output=True, timeout=5)
+    if reply.returncode:
+        raise RuntimeError(reply.stderr.strip() or "Cannot reach Emacs")
+    return json.loads(base64.b64decode(json.loads(reply.stdout)))
+
+
+def windows_only():
+    """Keep ordinary windows reachable if the editor is absent or busy."""
+    windows = subprocess.check_output(["orrery", "--json", "windows"], timeout=2)
+    return [dict(id="wm:" + w["id"], title=w.get("title") or w.get("app_id") or w["id"],
+                 subtitle=w.get("app_id") or "Window", tag="Emacs unavailable")
+            for w in json.loads(windows) if w.get("contexts")]
+
+
+def actions(key):
+    if key.startswith("wm:"):
+        yield "focus", "Focus window"
+        return
+    _, here, kind, _, _, where, local = json.loads(base64.b64decode(key))
+    if kind == "window":
+        yield "focus", "Focus window"
+        return
+    if kind == "view":
+        yield "visit", "Visit this view"
+        if where != here:
+            yield "bring", "Bring frame here · keep other contexts"
+    if local and where != here:
+        yield "show", "Show buffer here"
+    yield "new", "Open buffer in new frame here"
+
+
+def main(args):
+    if not args:
+        try:
+            rows = editor([])
+        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+            print(error, file=sys.stderr)
+            rows = windows_only()
+        print(json.dumps(rows, ensure_ascii=False))
+    elif args[0] == "actions":
+        print(json.dumps([dict(id=k, title=v) for k, v in actions(args[1])]))
+    elif args[0] == "act":
+        key, verb = args[1:]
+        if verb not in dict(actions(key)):
+            raise ValueError("Action unavailable")
+        if key.startswith("wm:"):
+            subprocess.run(["orrery", "focus-window", "@" + key[3:]], check=True, timeout=3)
+        else:
+            editor([key, verb])
+    else:
+        sys.exit("desktop-picker [actions ROW | act ROW ACTION]")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
+        print(e, file=sys.stderr)
+        if sys.argv[1:2] == ["act"]:
+            subprocess.run(["notify-send", "Desktop picker", str(e)[:400]], check=False)
+        sys.exit(1)
