@@ -26,21 +26,12 @@
   ("t" "Super+t" toggle-title-bars)
   ("g" "Super+g" toggle-gaps))
 
-;; One application or project action, then back to root. Super+a opens it.
-(defkeymap (project-mode
-            :documentation "Launch an application.")
-  ("e" "Super+e" open-emacs-window)
-  ("t" "Super+t" start-ghostty)
-  ("f" "Super+f" find-project-file)
-  ("Shift+f" "Super+Shift+f" open-project-files)
-  ("p" "Super+p" visit-project)
-  ("Shift+p" "Super+Shift+p" edit-projects)
-  ("r" "Super+r" reload-project-registry)
-  ("a" "Super+a" associate-project)
-  ("c" "Super+c" clear-project)
-  ("i" "Super+i" inspect-project)
-  ("s" "Super+s" setup-project-context)
-  ("z" "Super+z" pick-zmx-session))
+;; Super+a opens it. The mode is orrery's, and this adds to it; a core that does not
+;; ship one takes the prototype's, with its Super+Return.
+(if (shipped-project-mode-p)
+    (bind-keys project-mode
+      ("z" "Super+z" pick-zmx-session))
+    (load (merge-pathnames "project-mode.lisp" *load-pathname*)))
 
 (defkeymap (emacs-mode
             :documentation "Do emacs things.")
@@ -73,7 +64,6 @@
   ("Super+Alt+b" restore-blocked) ; b for bell; Super+Alt+n shades the others
 
   "Applications"
-  ("Super+Return" start-ghostty)
   ("Super+Shift+Return" start-firefox)
   ("Super+Ctrl+Return" pick-firefox-tab)
   ("Ctrl+Shift+grave" toggle-quick-terminal)

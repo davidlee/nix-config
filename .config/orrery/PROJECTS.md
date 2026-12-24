@@ -1,8 +1,27 @@
 # Personal project configuration
 
+`init.lisp` works on two cores. It asks whether the running one ships the project
+mode (`shipped-project-mode-p`) and loads whole files to suit:
+
+| File | Shipped mode | No shipped mode |
+| --- | --- | --- |
+| `integrations.lisp`: pickers, Emacs, zmx | yes | yes |
+| `project-settings.lisp`: editor, file manager, terminal, file actions | yes | |
+| `projects.lisp`, `project-registry.lisp`: the prototype | | yes |
+| `project-mode.lisp`: the prototype's keys (from `bindings.lisp`) | | yes |
+| Project declarations | `~/.config/projects/projects.lisp` | `projects.local.lisp` |
+
+`projects.local.lisp` serves only a core without the mode, until the prototype is
+retired. Until then, make a change to the declarations in both files. For the shipped
+commands, see `docs/projects.md` in the orrery repository. Changing core needs a
+restart: don't reload this config across the change.
+
+The rest of this file describes the prototype, except Super+e, which works on both.
+
+## The prototype
+
 Edit `projects.local.lisp` (ignored by the home repository). `projects.example.lisp`
-shows the declarations. `init.lisp` loads the registry, project commands, and
-bindings. In `orrery-user`, `(reload-projects)` replaces the declarations and
+shows the declarations. In `orrery-user`, `(reload-projects)` replaces the declarations and
 atomically refreshes `$XDG_CACHE_HOME/orrery/projects.json` (default `~/.cache`).
 If the declarations fail to load, the last successful registry remains in place.
 Reload them from project mode with Super+a r, or run `orrery reload-project-registry`.
