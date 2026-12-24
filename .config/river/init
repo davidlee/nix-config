@@ -46,13 +46,37 @@ trap 'exit' TERM HUP INT
 systemctl --user start --no-block river-session.target
 
 # session dependencies
-# noctalia waits for orrery: river closes layer surfaces mapped while no WM
-# has bound river_layer_shell_v1, and noctalia does not recreate them, so a
-# noctalia started first (before orrery's tools build) has no bar or
-# wallpaper. orrery logs "orrery: managing" once its globals are bound.
+# noctalia follows orrery's readiness (orrery SL-049, ISS-059). The gap rule:
+# river closes a layer surface created while no WM has bound
+# river_layer_shell_v1, and every orrery start or restart has such a gap, so a
+# noctalia that makes its bar or wallpaper in it (at its own start, or after
+# an output change) keeps none. orrery prints "orrery: managing" once river has
+# processed its binds; each such line restarts noctalia. The log's offset is
+# taken before the fork, so no line is missed; tail ends with this script
+# ($$), and the watcher then stops its noctalia. Its pid is signalled only
+# while /proc/PID/comm is still noctalia's (the wrapper's, or the program's
+# after its exec): the shell reaps an exited child before `wait`, so the pid
+# alone does not prove it is ours.
+offset=$(($(stat -c %s "$state/session.log") + 1))
 {
-	tail -n0 -F "$state/session.log" | grep -q -m1 '^orrery: managing'
-	exec noctalia
+	tail -c +"$offset" -F --pid=$$ "$state/session.log" | {
+		pid=
+		stop_noctalia() {
+			case $(cat "/proc/$pid/comm" 2>/dev/null) in
+			noctalia | .noctalia-wrapp) kill "$pid" && wait "$pid" ;;
+			esac
+		}
+		while IFS= read -r line; do
+			case $line in
+			'orrery: managing'*)
+				[ -z "$pid" ] || stop_noctalia
+				noctalia </dev/null &
+				pid=$!
+				;;
+			esac
+		done
+		[ -z "$pid" ] || stop_noctalia
+	}
 } &
 vicinae server --replace &
 1password --silent &
