@@ -80,6 +80,13 @@ clears it), else NIL. Changes nothing. On the WM thread."
   "Show TEXT in a notification from orrery."
   (spawn (format nil "noctalia msg notification-show orrery ~A" (shell-quote text))))
 
+(defcommand reload-project-registry ()
+  "Reload the project declarations and report how many projects are active."
+  (call-in-wm
+   (lambda ()
+     (reload-projects)
+     (notify (format nil "Reloaded ~D active project~:P" (length (active-projects)))))))
+
 (defcommand inspect-project ()
   "Show the current context's project in a notification."
   (let* ((id (current-project-id)) (project (find-project id)))
@@ -107,37 +114,26 @@ clears it), else NIL. Changes nothing. On the WM thread."
                (t (switch-context name)
                   (set-context-attributes name (project-patch id)))))))))
 
-(defvar *project-context-setup* nil
-  "Pairs of (CONTEXT-NAME PROJECT-ID), with NIL for an unassociated context.")
-
-(defun setup-pair-ready-p (name id)
-  "True when the setup pair NAME, ID can be applied; else refuse and return NIL.
-Changes nothing. A context that exists is checked against its own attributes, a
-new one against none. On the WM thread."
-  (let ((existing (and (stringp name) (find-context *wm* name))))
-    (and (or (and (stringp name) (plusp (length name)))
-             (refuse "Invalid project context name: ~S." name))
-         (or (null id) (require-active-project id))
-         (or (null existing) (sequence-context-p *wm* existing)
-             (refuse "~S names an overlay context." name))
-         (let ((problem (project-problem existing id)))
-           (or (null problem) (refuse "Project ~S for ~S: ~A." id name problem))))))
-
-(defcommand setup-project-contexts ()
-  "Create missing configured project contexts and apply their associations.
-Every pair is checked before anything changes, so one that fails refuses them
-all. A rerun keeps the contexts and their other attributes, setting only the project."
-  (call-in-wm
-   (lambda ()
-     ;; Checks and writes share this one WM call: nothing interleaves.
-     (let ((pairs *project-context-setup*))
-       (when (and (or (= (length pairs) (length (remove-duplicates pairs :key #'first :test #'equal)))
-                      (refuse "Project context setup has duplicate context names."))
-                  (loop for (name id) in pairs always (setup-pair-ready-p name id)))
-         (loop for (name id) in pairs
-               do (unless (find-context *wm* name)
-                    (rename-context name (trailing-context *wm*)))
-                  (set-context-attributes name (project-patch id))))))))
+(defcommand setup-project-context (&optional (id string nil))
+  "Pick an active project, create or reuse a context named for it, associate it and switch to it."
+  (if id
+      (call-in-wm
+       (lambda ()
+         (let ((project (require-active-project id)))
+           (when project
+             (let* ((name (project-name project))
+                    (existing (find-context *wm* name))
+                    (problem (project-problem existing id)))
+               (cond ((zerop (length name))
+                      (refuse "Project ~S needs a non-empty name." id))
+                     ((and existing (not (sequence-context-p *wm* existing)))
+                      (refuse "~S names an overlay context." name))
+                     (problem (refuse "Project ~S for ~S: ~A." id name problem))
+                     (t (unless existing
+                          (rename-context name (trailing-context *wm*)))
+                        (when (set-context-attributes name (project-patch id))
+                          (switch-context name)))))))))
+      (pick-project "setup-project-context")))
 
 (defcommand visit-project (&optional (id string nil))
   "Choose an active project, then choose one of its contexts or name a new context."
@@ -207,6 +203,10 @@ it before FORM, which may wait at a prompt."
                    (concatenate 'string (string-right-trim "/" (or directory "~")) "/")
                    form))))
 
+(defcommand open-emacs-journal ()
+  "Open today's personal journal in a new Emacs frame in the current context."
+  (spawn (emacs-frame-running "(my/journal-note)" nil) :app-id "emacs"))
+
 (defun go-to-emacs-frame (role form)
   "Focus the current project's Emacs frame for ROLE, or open one that evaluates FORM.
 Its tag is the attribute \"emacs\": ROLE, then the project's ID if there is one."
@@ -246,10 +246,11 @@ goes to exec, so no ~ and no type borrowed from this file's .lisp.")
 
 (defun config-script (name) (concatenate 'string *config-bin* name))
 
-(defun open-picker (prompt source &key flags actions action refresh)
+(defun open-picker (prompt source &key flags actions action refresh paged)
   "Open the rows picker. SOURCE, ACTIONS and ACTION are argument lists; ACTIONS
 lists the actions of a chosen row; FLAGS are (KEY ARG LABEL [ON]) toggles, each
-adding ARG to SOURCE while on, and on at open when ON."
+adding ARG to SOURCE while on, and on at open when ON. PAGED supplies a
+private output directory after the flags for a source that writes pages."
   (flet ((argv (list) (coerce list 'vector)))
     (spawn (format nil "noctalia msg panel-open orrery/picker:pick ~A"
                    (shell-quote
@@ -266,7 +267,8 @@ adding ARG to SOURCE while on, and on at open when ON."
                                                                             "label" (third flag)
                                                                             "on" (and (fourth flag) t)))
                                              flags)))
-                             (and refresh (list "refresh" refresh))))))))))
+                             (and refresh (list "refresh" refresh))
+                             (and paged (list "paged" t))))))))))
 
 ;;;; Find a file in the current project, then pick something to do with it.
 ;;;; bin/project-files lists the files (ctrl+h adds hidden ones); the action
@@ -356,6 +358,7 @@ records it)."
     (call-in-wm #'leave-keymap)
     (if root
         (open-picker (project-name (current-project)) (list (config-script "project-files") root)
+                     :paged t
                      :flags `(("ctrl+h" "hidden" "hidden" ,(hidden-files-last-on-p)))
                      :actions '("orrery" "--json" "file-actions")
                      :action (list "orrery" "act-on-file" root))
@@ -402,6 +405,6 @@ context has none, then act on it (GO-TO-ZMX-SESSION)."
 
 (defcommand edit-projects ()
   "Open the project declarations, *PROJECT-REGISTRY-FILE*, in Emacs. Reload
-them with (reload-projects)."
+them with RELOAD-PROJECT-REGISTRY (Super+a r)."
   (call-in-wm #'leave-keymap)
   (emacs-visit (namestring *project-registry-file*)))

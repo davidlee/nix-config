@@ -35,16 +35,18 @@
   ("Shift+f" "Super+Shift+f" open-project-files)
   ("p" "Super+p" visit-project)
   ("Shift+p" "Super+Shift+p" edit-projects)
+  ("r" "Super+r" reload-project-registry)
   ("a" "Super+a" associate-project)
   ("c" "Super+c" clear-project)
   ("i" "Super+i" inspect-project)
-  ("s" "Super+s" setup-project-contexts)
+  ("s" "Super+s" setup-project-context)
   ("z" "Super+z" pick-zmx-session))
 
 (defkeymap (emacs-mode
             :documentation "Do emacs things.")
   ("e" "Super+e" visit-emacs-window)
   ("n" "Super+n" open-emacs-window)
+  ("j" "Super+j" open-emacs-journal)
   ;; The project's frame for each, found again by its tag
   ("d" "Super+d" visit-emacs-dired)
   ("f" "Super+f" visit-emacs-find-file)

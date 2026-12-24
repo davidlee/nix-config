@@ -5,6 +5,8 @@ shows the declarations. `init.lisp` loads the registry, project commands, and
 bindings. In `orrery-user`, `(reload-projects)` replaces the declarations and
 atomically refreshes `$XDG_CACHE_HOME/orrery/projects.json` (default `~/.cache`).
 If the declarations fail to load, the last successful registry remains in place.
+Reload them from project mode with Super+a r, or run `orrery reload-project-registry`.
+The command reports the number of active projects.
 
 Super+a opens project mode. The next key can be pressed with Super held.
 
@@ -17,7 +19,9 @@ Super+a opens project mode. The next key can be pressed with Super held.
 | c | Clear the context's association |
 | i | Inspect the current context's project via a notification |
 | p | Visit a project, choose an associated context, or name a new one |
-| s | Set up the named project contexts declared in `init.lisp` |
+| Shift+p | Edit the project declarations |
+| r | Reload project declarations |
+| s | Pick a project and switch to its named context, creating and associating it as needed |
 
 Super+e opens Emacs mode. `e` focuses an Emacs frame in the current context
 (or cycles through its frames when one already has focus), including frames
@@ -35,27 +39,12 @@ and `(export-projects)`. The project readers include `project-id`, `project-name
 `project-root`, and `project-active`. Path matching is lexical and respects
 directory boundaries, including nonexistent roots.
 
-Set `*project-context-setup*` in `init.lisp` to the desired pairs, for example:
-
-```lisp
-(setf *project-context-setup*
-      '(("Orrery" "orrery") ("Orrery review" "orrery") ("Postal" "postal")
-        ("Notes" nil)))
-```
-
-Run `(setup-project-contexts)`, `orrery setup-project-contexts`, or Super+a s.
-The command is also listed in Super+x. It reuses existing named contexts, creates
-missing ones in the declared order, and applies the declared associations.
-Use `nil` as the project ID for an ordinary context; it clears any existing
-association for that context. The command
-keeps the current context; if that context is the trailing blank, it may become
-the first new named context, following normal Orrery context creation semantics.
-It checks every pair before it changes anything: a duplicate name, an empty
-name, an inactive or unknown project, an overlay's name, or an attribute record
-that would refuse the project key refuses the whole setup, and nothing changes.
-Run it again whenever you like: existing contexts keep their identity and their
-other attributes, and only the project is set. It never runs by itself, at load
-or while Orrery restores a session.
+Super+a s opens the active project picker. Choose a project to create or reuse
+an ordinary context with the project's display name, set its project association,
+and switch to it. Other context attributes are preserved. The command checks the
+name and association before creating a context, and refuses an overlay name or
+an invalid attribute record. It is also available as `orrery setup-project-context`
+(with an optional project ID), or `(setup-project-context)` in the REPL.
 
 An association is the context attribute `project`, a string project ID; this
 config is the only reader of that key and leaves every other attribute alone.
