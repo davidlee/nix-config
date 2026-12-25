@@ -251,11 +251,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798201414,
-        "narHash": "sha256-eseeHXz32VEQcl5n3m1aECPr2i+KAHx8d/49CAKIEEY=",
+        "lastModified": 1798208682,
+        "narHash": "sha256-OKUgAm/eC6r+kdJvyjykqXpObAMz64Mc5cyetch+8tg=",
         "owner": "davidlee",
         "repo": "zmux",
-        "rev": "7e38516d9e05febd6e190c3421868a97bd2c222b",
+        "rev": "60cfcfda9da025f702227e247b85d368cdcf206f",
         "type": "github"
       },
       "original": {
