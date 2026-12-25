@@ -114,6 +114,7 @@
   (load (merge-pathnames "integrations.lisp" *load-pathname*))
   (load (merge-pathnames "project-settings.lisp" *load-pathname*)))
 (load (merge-pathnames "desktop.lisp" *load-pathname*))
+(load (merge-pathnames "classify.lisp" *load-pathname*))
 
 ;;;; Shell commands, ported from ~/.config/umbriel/keybinds. Their keys are
 ;;;; in bindings.lisp.

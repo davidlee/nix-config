@@ -16,7 +16,7 @@
   (let* ((token (orrery.model:nanoid :size 20))
          (form (format nil "(orrery-switch-open ~S ~S)" buffer-id token)))
     (spawn (emacs-frame-running form (current-working-directory))
-           :attributes (list (cons "emacs-frame" token)) :app-id "emacs")))
+           :attributes (list (cons "emacs/frame" token)) :app-id "emacs")))
 
 (defcommand pick-firefox-tab ()
   "Search live Firefox tabs across windows and visit the chosen tab."

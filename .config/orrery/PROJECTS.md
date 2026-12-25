@@ -25,7 +25,7 @@ when available. `n` always opens a new frame. `t` toggles timeblocks.
 `d` opens or focuses the project's Dired frame. A frame keeps its Dired role
 while its active tab displays Dired at or below the launch directory. Once
 that tab stops showing a matching Dired buffer, Emacs clears the `emacs` role
-using the frame's `emacs-frame` attribute. The next `d` opens a new frame.
+using the frame's `emacs/frame` attribute. The next `d` opens a new frame.
 
 `g` starts a fresh Consult ripgrep search at the current project's root in a
 new frame. Selecting a match keeps the frame for editing. Cancelling closes

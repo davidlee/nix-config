@@ -26,7 +26,7 @@
             (make-process
              :name "orrery-release-dired" :noquery t
              :command (list "orrery" "set-window-attributes"
-                            (concat "emacs-frame=" (car role)) "{\"emacs\":null}")
+                            (concat "emacs/frame=" (car role)) "{\"emacs/role\":null}")
              :sentinel
              (lambda (process _event)
                (when (and (frame-live-p frame)
