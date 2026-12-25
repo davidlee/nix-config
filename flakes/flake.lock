@@ -1975,11 +1975,11 @@
         "nixpkgs-stable": "nixpkgs-stable"
       },
       "locked": {
-        "lastModified": 1798061800,
-        "narHash": "sha256-jJYFfNv3pD393TwmkMWknp1vsRnvYJjqF84gEqyRIvQ=",
+        "lastModified": 1798149003,
+        "narHash": "sha256-A4a431lh/4aIELuuLrXYVRUY1YY9NzxVpp+tD7WZv5M=",
         "owner": "nix-community",
         "repo": "emacs-overlay",
-        "rev": "38b482229d39b6a0915c9f693c8156c44a4506cb",
+        "rev": "2ba23d0dbe5e3d57e3c99f3e1cb317d615677c47",
         "type": "github"
       },
       "original": {
@@ -6899,11 +6899,11 @@
         "smut": "smut_2"
       },
       "locked": {
-        "lastModified": 1798053384,
-        "narHash": "sha256-HIOCZkxA+Z4sB/4zIMCd547lFz0iQC7efKZT/0LfqNM=",
+        "lastModified": 1798162692,
+        "narHash": "sha256-H4tjXG/sMuwGCVDXxQ9cJfuP2O0VhPfGAGnd2veXQ34=",
         "owner": "davidlee",
         "repo": "orrery",
-        "rev": "feebe75b5bca4ba8813c5f4718ff0f5eb6f05dbe",
+        "rev": "0af982a0bbd4dec6100a220dbb54da8f6555e023",
         "type": "github"
       },
       "original": {
@@ -6972,11 +6972,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797378617,
-        "narHash": "sha256-EJUDHphqTLahP37Rrk3wTPYCIjsYi9Rl7gC+0uwGlkE=",
+        "lastModified": 1798125150,
+        "narHash": "sha256-/K60MAabx2oprfNrwaou9XTEql6c+LasyPHDR4A8iDg=",
         "owner": "davidlee",
         "repo": "panopticon",
-        "rev": "e535c2c1eed98e3660835a512d03fa38c8852c17",
+        "rev": "def9e4adbe57f98d4476e03001306668268e1394",
         "type": "github"
       },
       "original": {
