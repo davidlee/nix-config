@@ -598,8 +598,10 @@ alone. `working` and `blocked` are written; anything else is ignored. The sessio
 is the launcher's, so the jail never names it. The reply is the session's labels.
 
 Every jail carries it; a form does not. With no `ZMX_SESSION` at launch, or no
-`zmx` on the launching PATH, no listener runs and `zmx-state` does nothing. The
-relay uses the host's `zmx`, since the session's daemon is the host's. Like the
+`zmx-state` on the launching PATH, no listener runs and `zmx-state` does nothing.
+The relay runs the host's `zmx-state`, since the session's daemon is the host's.
+So a jailed harness's state also reaches each orrery window that shows the
+session, as on the host (zmux IMP-022). Like the
 quotient relay, the listener comes from `launch-relay.nix`.
 
 The harness hooks arrive the same way: `zmx-state-claude` and `zmx-state-codex` on

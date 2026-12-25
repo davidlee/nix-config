@@ -14,13 +14,14 @@
   jail = agents.makeJailedZsh {};
   probe = fakeBwrapAgents.makeJailedZsh {};
 
-  # A host zmx: logs each call with its stdin, and answers `get` with labels.
-  # ZMX_HANG stands in for a session that never answers (ISS-003 in zmux).
-  stubZmx = pkgs.writeShellScriptBin "zmx" ''
-    echo "$* stdin=$(${pkgs.coreutils}/bin/readlink /proc/self/fd/0)" >> "$ZMX_LOG"
+  # A host zmx-state: logs each call with its session and stdin, and answers
+  # with labels, as zmux's does. ZMX_HANG stands in for a session that never
+  # answers (ISS-003 in zmux).
+  stubZmxState = pkgs.writeShellScriptBin "zmx-state" ''
+    echo "$* session=$ZMX_SESSION stdin=$(${pkgs.coreutils}/bin/readlink /proc/self/fd/0)" >> "$ZMX_LOG"
     echo "complaint" >&2
     if [ -n "''${ZMX_HANG:-}" ]; then ${pkgs.coreutils}/bin/sleep 30; fi
-    if [ "$1" = get ]; then printf 'id=1 project=p state=working'; fi
+    printf 'id=1 project=p state=working'
   '';
 in
   pkgs.runCommand "zmx-state-relay-tests" {
@@ -47,7 +48,7 @@ in
 
     start_listener() {
       d=$(mktemp -d)
-      env "$@" ZMX_SESSION=host.1 PATH=${stubZmx}/bin ${relay.listener} "$d" \
+      env "$@" ZMX_SESSION=host.1 PATH=${stubZmxState}/bin ${relay.listener} "$d" \
         < /dev/null 2> "$t/listener.err" &
       listener=$!
       wait_for "[ -S $d/socket/state.sock ]"
@@ -70,14 +71,14 @@ in
       [ -f "$(dirname "$(readlink -f ${relay.hooks}/bin/$hook)")/../advertise.sh" ]
     done
 
-    # A harness's two values reach the launch's session, and the reply is its
-    # labels. zmx's stderr stays off the harness's terminal.
+    # A harness's two values reach the host's zmx-state, in the launch's
+    # session, and the reply is what it prints: the session's labels. Its
+    # stderr stays off the harness's terminal.
     start_listener ZMX_LOG="$ZMX_LOG"
     for value in working blocked; do
       : > "$ZMX_LOG"
       [ "$(send "$value")" = 'id=1 project=p state=working' ]
-      grep -Fxq -- "set host.1 state=$value stdin=/dev/null" "$ZMX_LOG"
-      grep -Fxq -- 'get host.1 stdin=/dev/null' "$ZMX_LOG"
+      [ "$(cat "$ZMX_LOG")" = "$value session=host.1 stdin=/dev/null" ]
     done
     refute grep -Fq complaint "$t/listener.err"
 
@@ -97,7 +98,7 @@ in
     : > "$ZMX_LOG"
     "$t/client" blocked > "$t/client.out"
     grep -Fxq -- 'id=1 project=p state=working' "$t/client.out"
-    grep -Fq -- 'set host.1 state=blocked' "$ZMX_LOG"
+    grep -Fq -- 'blocked session=host.1' "$ZMX_LOG"
     stop_listener
     refute test -e "$d"
 
@@ -119,15 +120,15 @@ in
 
     # In a session: the socket directory bound read-only, and the listener
     # gone with the launcher. The session's name stays on the host.
-    launch PATH=${stubZmx}/bin ZMX_SESSION=host.1
+    launch PATH=${stubZmxState}/bin ZMX_SESSION=host.1
     grep -B2 -Fx -- ${relay.jailDir} "$argv" | head -1 | grep -Fxq -- --ro-bind
     src=$(grep -B1 -Fx -- ${relay.jailDir} "$argv" | head -1)
     case "$src" in "$t"/run/jail-zmx-state.*/socket) ;; *) echo "bind source: $src" >&2; exit 1 ;; esac
     refute grep -Fq -- host.1 "$argv"
     wait_for "[ ! -e $(dirname "$src") ]"
 
-    # No session, or no host zmx: the jail launches without the relay.
-    launch PATH=${stubZmx}/bin
+    # No session, or no host zmx-state: the jail launches without the relay.
+    launch PATH=${stubZmxState}/bin
     refute grep -Fq -- ${relay.jailDir} "$argv"
     launch PATH=/nonexistent ZMX_SESSION=host.1
     refute grep -Fq -- ${relay.jailDir} "$argv"
