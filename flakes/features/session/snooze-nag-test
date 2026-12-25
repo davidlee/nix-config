@@ -127,18 +127,19 @@ check() { # <what> <expected> <actual>
 # ------------------------------------------------------------------ cases
 
 # The ladder shortens and then holds at its last rung for as long as you keep
-# pressing it. Six prompts, because the sixth answer is the one that isn't a
-# snooze.
-run 'snooze,snooze,snooze,snooze,snooze,bed' '23,23,23,23,23,23,7'
-check 'ladder: 20, 15, 10, then 5 forever' \
-  'Snooze 20m,Snooze 15m,Snooze 10m,Snooze 5m,Snooze 5m,Snooze 5m' "$notify"
-check 'ladder: waits out each grant' '20,15,10,5,5,5' "$sleeps"
+# pressing it. Eight prompts, because the eighth answer is the one that isn't
+# a snooze.
+run 'snooze,snooze,snooze,snooze,snooze,snooze,snooze,bed' \
+  '23,23,23,23,23,23,23,23,7'
+check 'ladder: 20, 15, 15, 10, 10, then 5 forever' \
+  'Snooze 20m,Snooze 15m,Snooze 15m,Snooze 10m,Snooze 10m,Snooze 5m,Snooze 5m,Snooze 5m' "$notify"
+check 'ladder: waits out each grant' '20,15,15,10,10,5,5,5' "$sleeps"
 check 'ladder: suspends once, on Bed now' 'suspend' "$suspends"
 
 # Closing the toast without pressing anything is evasion, not absence: it
 # costs a rung and does not put the machine to sleep.
-run 'dismiss,snooze,bed' '23,23,23,7'
-check 'dismissal costs a rung' 'Snooze 20m,Snooze 15m,Snooze 10m' "$notify"
+run 'dismiss,bed' '23,23,7'
+check 'dismissal costs a rung' 'Snooze 20m,Snooze 15m' "$notify"
 check 'dismissal does not suspend' 'suspend' "$suspends"
 
 # A prompt nobody answers at all means nobody is at the machine.

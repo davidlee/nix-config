@@ -20,7 +20,7 @@
     };
     # Firefox control under EWM: its elisp joins the package list here; its
     # extension and native messaging host reach Firefox through the root
-    # flake's input of the same name (features/web.nix).
+    # flake's input of the same name (features/compositor.nix).
     foxmacs = {
       url = "github:adisbladis/foxmacs";
       inputs.nixpkgs.follows = "nixpkgs";

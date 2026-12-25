@@ -219,8 +219,19 @@ _: [
       inputs,
       pkgs,
       ...
-    }: {
+    }: let
+      foxmacs = inputs.foxmacs.packages.${pkgs.stdenv.hostPlatform.system};
+      # globalExtensions installs by addonId, which foxmacs' packages lack.
+      withAddonId = addonId: pkg:
+        pkg.overrideAttrs (old: {passthru = (old.passthru or {}) // {inherit addonId;};});
+    in {
       emacsPackage = inputs.emacs.packages.${pkgs.stdenv.hostPlatform.system}.emacs-ewm;
+      # foxmacs (Firefox control from Emacs) works only under EWM. Needs the
+      # Firefox in web.nix, which accepts the unsigned extension.
+      programs.firefox = {
+        nativeMessagingHosts = [foxmacs.foxmacs-host];
+        globalExtensions = [(withAddonId "foxmacs@blad.is" foxmacs.foxmacs-extension)];
+      };
     };
   }
 ]

@@ -16,9 +16,14 @@
     lib,
     ...
   }: let
-    panopticon = inputs.panopticon.packages.${pkgs.stdenv.hostPlatform.system}.panopticon;
+    inherit (inputs.panopticon.packages.${pkgs.stdenv.hostPlatform.system}) panopticon firefox-extension;
   in {
     home.packages = [panopticon];
+
+    # Unsigned, so it needs the Firefox in web.nix. Firefox upgrades it only
+    # when the version in its manifest.json goes up. Its native messaging host
+    # is registered by hand: `panopticon-firefox-host install-manifest`.
+    programs.firefox.globalExtensions = [firefox-extension];
 
     systemd = {
       user = {

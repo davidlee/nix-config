@@ -6,13 +6,8 @@
     homeManager = {
       pkgs,
       config,
-      inputs,
       ...
     }: let
-      foxmacs = inputs.foxmacs.packages.${pkgs.stdenv.hostPlatform.system};
-      # globalExtensions installs by addonId, which foxmacs' packages lack.
-      withAddonId = addonId: pkg:
-        pkg.overrideAttrs (old: {passthru = (old.passthru or {}) // {inherit addonId;};});
       # Dev Edition answers to `firefox` and firefox.desktop (the launcher
       # name, and what mimeapps.list hands links to); its own entry is hidden.
       devedition = config.programs.firefox.finalPackage;
@@ -43,16 +38,13 @@
         firefox = {
           enable = true;
           # Developer Edition: the only branded build that installs unsigned
-          # extensions, which foxmacs' are (IDE-005).
+          # extensions: panopticon's (attention/behaviour.nix) and, with
+          # compositor.ewm, foxmacs' (IDE-005).
           package = pkgs.firefox-devedition.override {
             extraPrefs = ''
               pref("xpinstall.signatures.required", false);
             '';
           };
-          nativeMessagingHosts = [foxmacs.foxmacs-host];
-          globalExtensions = [
-            (withAddonId "foxmacs@blad.is" foxmacs.foxmacs-extension)
-          ];
           # nativeMessagingHosts.packages = [pkgs.firefoxpwa];
         };
         firefoxpwa.enable = true;

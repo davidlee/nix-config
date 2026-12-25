@@ -70,7 +70,7 @@
     };
 
     # Firefox control from Emacs under EWM. One pin for its elisp (through the
-    # emacs input) and its extension + native messaging host (features/web.nix).
+    # emacs input) and its extension + native messaging host (features/compositor.nix).
     foxmacs = {
       url = "github:adisbladis/foxmacs";
       inputs.nixpkgs.follows = "nixpkgs";

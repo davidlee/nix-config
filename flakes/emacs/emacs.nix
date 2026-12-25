@@ -307,7 +307,7 @@ in
           ((ewm.overlays.default pkgs pkgs).ewm.override {inherit emacsPackage;})
         ]
         # foxmacs: Firefox control from Emacs, usable only under EWM. Loaded
-        # by desktop/dl-foxmacs.el; its extension and host come from features/web.nix.
+        # by desktop/dl-foxmacs.el; its extension and host come from features/compositor.nix.
         ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
           (foxmacs.lib.emacsOverlay epkgs epkgs).foxmacs
         ]

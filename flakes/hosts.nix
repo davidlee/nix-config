@@ -218,6 +218,11 @@
     # session runs the home's Emacs: one build per host (IMP-076).
     emacsBuilds = inputs.emacs.packages.${hosts.Sleipnir.system};
     homeEmacs = c: c.config.services.emacs.package.outPath;
+    # Firefox carries foxmacs only there too: it works only under EWM.
+    foxmacsParts = c: {
+      extension = lib.any (p: p.addonId == "foxmacs@blad.is") c.config.programs.firefox.globalExtensions;
+      host = lib.any (p: lib.getName p == "foxmacs-host") c.config.programs.firefox.nativeMessagingHosts;
+    };
     withEwm = select "Sleipnir" hosts.Sleipnir [{feature.compositor.ewm.enable = lib.mkForce true;}];
     classes = map (meta: classesOf (validate "checks.factories" ({system = "x86_64-linux";} // meta))) [
       {kind = "nixos";}
@@ -246,6 +251,21 @@
         (homeEmacs (mkHome "Sleipnir" hosts.Sleipnir withEwm) == emacsBuilds.emacs-ewm.outPath))
       (expect "with compositor.ewm, the EWM session does not run the home's Emacs"
         ((mkNixos "Sleipnir" hosts.Sleipnir withEwm).config.programs.ewm.emacsPackage.outPath == emacsBuilds.emacs-ewm.outPath))
+      (expect "Sleipnir's Firefox carries foxmacs without compositor.ewm (features/compositor.nix)"
+        (foxmacsParts homeConfigurations."${username}@Sleipnir"
+          == {
+            extension = false;
+            host = false;
+          }))
+      (expect "with compositor.ewm, Sleipnir's Firefox does not carry foxmacs (features/compositor.nix)"
+        (foxmacsParts (mkHome "Sleipnir" hosts.Sleipnir withEwm)
+          == {
+            extension = true;
+            host = true;
+          }))
+      (expect "Sleipnir's Firefox does not carry the panopticon extension (features/attention/behaviour.nix)"
+        (lib.any (p: p.addonId == "panopticon-firefox@panopticon.local")
+          homeConfigurations."${username}@Sleipnir".config.programs.firefox.globalExtensions))
       # postal's launcher: Linux homes carry it; darwin's overlay output has no
       # attribute at all, checked by presence, since a home never forces it
       # (postal SL-004, RV-026 F-2).

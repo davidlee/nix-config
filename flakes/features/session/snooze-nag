@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # snooze-nag — the bedtime ratchet. Started by snooze-nag.timer at 23:20.
 #
-# It asks whether to go to bed, and keeps asking. Each snooze is shorter than
-# the last — 20, 15, 10, then 5 minutes for as long as you keep pressing it.
+# It asks whether to go to bed, and keeps asking. The snoozes get
+# shorter — 20, 15, 15, 10, 10, then 5 minutes for as long as you keep pressing it.
 # There is deliberately no "off": turning the old fixed-time suspend off is
 # what this exists to make unnecessary.
 #

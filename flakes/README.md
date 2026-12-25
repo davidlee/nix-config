@@ -684,23 +684,23 @@ up. So nothing suspends on a clock any more. At 23:20 `snooze-nag.timer` starts
 `~/.local/bin/snooze-nag`, which asks, and keeps asking on a shortening leash.
 
 ```
-23:20  ┌─ morning yet? (05:00–21:59) ──> stop; the timer starts it again tonight
+23:20  ┌─ morning yet? (05:00–22:59) ──> stop; the timer starts it again tonight
        │
        ├─ toast: "Go to bed"   [Bed now]  [Snooze 20m]
        │  and, if a sink will take it, says so aloud
        │    │
        │    ├─ Bed now                    ──> suspend
-       │    ├─ no answer for 5 min        ──> nobody's here ──> suspend
+       │    ├─ no answer for 10 min       ──> nobody's here ──> suspend
        │    └─ Snooze, or toast dismissed ──> costs a rung ──┐
        └──────────────────────────────────────────────────── ┘
-            grants: 20, 15, 10, 5, 5, 5, … the last rung repeats
+            grants: 20, 15, 15, 10, 10, 5, 5, … the last rung repeats
 ```
 
 Four properties it is built around:
 
 - **Dismissing is not an escape.** Swiping the toast away costs a rung like any
   other answer. Only *Bed now*, or your absence, ends it.
-- **Absence suspends.** Silence for the whole five-minute window means you are
+- **Absence suspends.** Silence for the whole ten-minute window means you are
   not at the machine — which is what the old fixed-time suspend assumed. So
   does a prompt that cannot be drawn at all (no session, no notification
   daemon): unanswerable is unanswered, and it says so in the journal. A nag
