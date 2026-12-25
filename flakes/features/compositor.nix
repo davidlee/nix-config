@@ -151,7 +151,15 @@ _: [
       # `orrery`, the client for orrery's control socket (orrery SL-011):
       # pickers pipe through it, e.g. `orrery contexts | noctalia dmenu |
       # orrery switch-context -`. river init exports ORRERY_SOCKET.
-      home.packages = [inputs.orrery.packages.${pkgs.stdenv.hostPlatform.system}.orrery-cli];
+      #
+      # `orrery-project-for`, which names the declared project that holds a
+      # directory (orrery ISS-081). `zmx-new` and postal's launcher look for
+      # it on PATH, so that the three programs give a repository one project;
+      # without it each derives its own. It carries sbcl.
+      home.packages = with inputs.orrery.packages.${pkgs.stdenv.hostPlatform.system}; [
+        orrery-cli
+        orrery-project-for
+      ];
       systemd.user.targets.river-session.Unit = {
         Description = "River compositor session";
         Documentation = ["man:systemd.special(7)"];
