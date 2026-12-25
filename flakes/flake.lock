@@ -6972,11 +6972,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798125150,
-        "narHash": "sha256-/K60MAabx2oprfNrwaou9XTEql6c+LasyPHDR4A8iDg=",
+        "lastModified": 1798211353,
+        "narHash": "sha256-dgKnqXLIX8L5IFn84uLbk067H5aV8TjAyQzjKA3MEQQ=",
         "owner": "davidlee",
         "repo": "panopticon",
-        "rev": "def9e4adbe57f98d4476e03001306668268e1394",
+        "rev": "cfc1e7b3af9bab6c92c4df597a52ce003a9c4d95",
         "type": "github"
       },
       "original": {
