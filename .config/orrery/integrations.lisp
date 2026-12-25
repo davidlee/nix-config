@@ -225,116 +225,31 @@ input option takes Zig string escapes, so backslashes double."
 ;;;; opened through the picker are tagged "zmx/session".
 ;;;; A ▣ beside a session means Orrery has an open window for it.
 
-;;;; Which sessions a window shows is read from the process table: a `zmx attach
-;;;; NAME` process that descends from the window's client process. No party has to
-;;;; say it, so it holds for a terminal opened by any means, for a session attached
-;;;; from a shell, and it stops holding when the session is detached. A prototype
-;;;; of orrery IMP-244 (RFC-013).
-;;;; - A window just spawned has no such process yet; its "zmx/session" tag stands
-;;;;   in until it does.
-;;;; - Gaps: PROC-PARENT is the session layer's own; the whole table is read on
-;;;;   each call, on the WM thread.
-
-(defun process-argv (pid)
-  "The arguments of process PID, a list of strings, or NIL when it is gone."
-  (let ((text (ignore-errors
-               (uiop:read-file-string (format nil "/proc/~D/cmdline" pid)))))
-    (and text (uiop:split-string (string-right-trim '(#\Nul) text)
-                                 :separator '(#\Nul)))))
-
-(defun zmx-attached-session (argv)
-  "The session ARGV attaches to when it is a `zmx attach` command, else NIL. The
-name is the first argument that is neither --labels nor one of its KEY=VALUE."
-  (destructuring-bind (&optional program verb &rest arguments) argv
-    (and program (equal verb "attach")
-         (equal "zmx" (file-namestring program))
-         (find-if-not (lambda (argument)
-                        (or (equal argument "--labels") (find #\= argument)))
-                      arguments))))
-
-(defun process-ancestry (pid)
-  "PID and its ancestors, nearest first."
-  (loop for current = pid then (orrery.session::proc-parent current)
-        repeat 64
-        while (and current (> current 1))
-        collect current))
-
-(defun zmx-clients ()
-  "An alist of session name to the ancestry of a process attached to it, one for
-each `zmx attach` process."
-  (loop for directory in (uiop:subdirectories "/proc/")
-        for pid = (parse-integer (car (last (pathname-directory directory)))
-                                 :junk-allowed t)
-        for session = (and pid (zmx-attached-session (process-argv pid)))
-        when session collect (cons session (process-ancestry pid))))
-
-(defun zmx-shown-sessions (window clients)
-  "Names of the zmx sessions of CLIENTS that WINDOW's process is an ancestor of."
-  (let ((pid (orrery.wm:window-pid window)))
-    (and pid (remove-duplicates
-              (loop for (session . ancestry) in clients
-                    when (member pid ancestry) collect session)
-              :test #'string=))))
-
-(defun zmx-window-sessions (window &optional (clients (zmx-clients)))
-  "Names of the zmx sessions WINDOW shows, else the one its launcher tagged it
-with."
-  (or (zmx-shown-sessions window clients)
-      (let ((tag (cdr (assoc "zmx/session" (orrery.wm:window-attributes window)
-                             :test #'string=))))
-        (if (listp tag) tag (list tag)))))
+;;;; Which sessions a window shows is zmux's to say: zmx-state finds a session's
+;;;; `zmx attach` clients and tags each one's window "zmx/session", with its project
+;;;; and state, by orrery's process=PID (zmux IMP-023, orrery IMP-244, RFC-013). It
+;;;; holds for a terminal opened by any means. `zmx-state --sweep` clears a window
+;;;; that no longer shows its session and writes one opened since the last report.
+;;;; - A window just spawned is tagged by its launcher until zmux first writes it.
+;;;; - A window with two sessions (tabs, splits) holds the tag of the last to report.
 
 (defun zmx-session-windows (session)
-  "The windows that show SESSION."
-  (let ((clients (zmx-clients)))
-    (remove-if-not (lambda (window)
-                     (member session (zmx-window-sessions window clients)
-                             :test #'string=))
-                   (orrery.wm:attachable-windows *wm*))))
+  "The windows tagged as showing SESSION."
+  (windows-with-attribute "zmx/session" session))
 
 (defquery zmx-open-windows ()
   "Session names for open Orrery windows, one per association."
   (:fields (id :string) (window :id))
   (:line id window)
-  (loop with clients = (zmx-clients)
-        for window in (orrery.wm:attachable-windows *wm*)
-        append (loop for name in (zmx-window-sessions window clients)
-                     collect (list :id name :window (orrery.wm:window-id window)))))
+  (loop for window in (orrery.wm:attachable-windows *wm*)
+        for session = (attribute window "zmx/session")
+        when session
+          collect (list :id session :window (orrery.wm:window-id window))))
 
-(defcommand set-zmx-session-attributes ((session string)
-                                        (attributes orrery.commands::attributes))
-  "Merge ATTRIBUTES, JSON text as SET-WINDOW-ATTRIBUTES takes, into the record of
-every window that shows SESSION, and tag each with the session. Nothing to do
-when no window shows it."
-  (dolist (window (zmx-session-windows session))
-    (orrery.wm:write-window-attributes window attributes)
-    (orrery.wm:write-window-attributes
-     window (orrery.model:parse-attributes
-             (format nil "{\"zmx/session\":~S}" session)))))
-
-(defparameter *zmx-forgotten*
-  (orrery.model:parse-attributes
-   "{\"zmx/session\":null,\"zmux/project\":null,\"zmux/state\":null}")
-  "The patch that removes what zmux and the launcher wrote about a session.")
-
-(defcommand report-zmx-windows ()
-  "Bring every window's zmx attributes up to date. For each session a window
-shows, have zmux write its project and state: zmx-state reads the labels and
-calls back with SET-ZMX-SESSION-ATTRIBUTES, which covers a session that has not
-reported since its window opened. A window whose process shows no session
-loses those attributes: its terminal was detached (orrery RFC-013, question 2).
-A window opened for a session an instant ago may lose its tag too; the
-session's next report restores it."
-  (loop with clients = (zmx-clients)
-        for window in (orrery.wm:attachable-windows *wm*)
-        for sessions = (zmx-shown-sessions window clients)
-        if sessions
-          append sessions into shown
-        else
-          when (orrery.wm:window-pid window)
-            do (orrery.wm:write-window-attributes window *zmx-forgotten*)
-        finally (dolist (session (remove-duplicates shown :test #'string=))
-                  (spawn (list "zmx-state" "--window" session)))))
+(defcommand sweep-zmx-windows ()
+  "Have zmux bring every window's zmx attributes up to date (zmx-state --sweep).
+It runs beside the caller, so a reader an instant later may see the old ones."
+  (spawn (list "zmx-state" "--sweep")))
 
 (defun zmx-preview-window (name)
   "The capturable terminal for NAME most recently focused by the querying seat."
@@ -363,7 +278,7 @@ it (zmux IMP-020), and labels a repository the registry lacks by its own rule."
   (let ((project (let ((project (current-project)))
                    (and project (orrery.projects:project-name project)))))
     (call-in-wm #'leave-keymap)
-    (call-in-wm #'report-zmx-windows)
+    (call-in-wm #'sweep-zmx-windows)
     (open-picker (if project (format nil "zmx: ~A" project) "zmx")
                  (append (list (config-script "zmx-rows")) (and project (list "--project" project)))
                  :flags (and project '(("ctrl+o" "all" "all")))
