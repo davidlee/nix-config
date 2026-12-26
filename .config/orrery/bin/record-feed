@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Append orrery's whole event feed, as it comes, to one file a day. A prototype
+# for RFC-012: history to try a watcher's rules on. Run by the user unit
+# orrery-record-feed.service, which starts it again whenever the stream ends.
+# Each connection opens with a snapshot, so a snapshot line marks a gap.
+set -euo pipefail
+umask 077
+
+keep_days=7
+dir="$HOME/.local/state/orrery/feed"
+socket="${ORRERY_SOCKET:-$XDG_RUNTIME_DIR/orrery-$WAYLAND_DISPLAY.sock}"
+mkdir -p "$dir"
+
+today=
+printf '{"cmd":"subscribe"}\n' | socat -t 999999 - "UNIX-CONNECT:$socket" |
+  while IFS= read -r line; do
+    if [[ $line == '{"err"'* ]]; then
+      printf '%s\n' "$line" >&2
+      exit 1
+    fi
+    printf -v day '%(%F)T' -1
+    if [[ $day != "$today" ]]; then
+      today=$day
+      find "$dir" -maxdepth 1 -name 'feed-*.jsonl' -mtime "+$((keep_days - 1))" -delete
+    fi
+    printf '%s\n' "$line" >> "$dir/feed-$day.jsonl"
+  done
