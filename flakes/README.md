@@ -253,7 +253,7 @@ features/
   non-nix-packages.nix [ appimage flatpak ]           app formats managed outside Nix
   games.nix           [ steam gamescope mangohud ]    gamescope requires steam
   ai.nix              [ llama-cpp rocm claude-desktop chatgpt ]  model infrastructure and general AI clients; llama-cpp, rocm: coverage targets
-  agents.nix          [ registry (import ./agents/gateway.nix) (import ./agents/quotient.nix {inherit lib;}) (import ./agents/postal.nix {inherit lib;}) eca pi ]  agent tools and shared infrastructure; registry: nixos only; gateway: nixos only, requires nothing; quotient, eca: linux only, require gateway; postal: linux only, requires services.postgresql; pi: bare, every platform (personal)
+  agents.nix          [ registry (import ./agents/gateway.nix) (import ./agents/quotient.nix {inherit lib;}) (import ./agents/postal.nix {inherit lib;}) eca pi tunnel-client ]  agent tools and shared infrastructure; registry: nixos only; gateway: nixos only, requires nothing; quotient, eca: linux only, require gateway; postal: linux only, requires services.postgresql; pi: bare, every platform (personal); tunnel-client: OpenAI Secure MCP Tunnel CLI, every platform (Sleipnir)
   agents/             gateway.nix  gateway/           the gateway record; its Python, tests and constants
                       quotient.nix  quotient/         the quotient server on PATH; the machine-default forms (family.nix)
                       postal.nix                      postal's broker as a user service, its database role and its daily backup

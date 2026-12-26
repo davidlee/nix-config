@@ -88,4 +88,12 @@
       ];
     };
   }
+  {
+    name = "tunnel-client";
+    # Lets ChatGPT and Codex reach an MCP server on this machine. The CLI only:
+    # tunnel ids and API keys come from the environment of whoever runs it.
+    homeManager = {pkgs, ...}: {
+      home.packages = [(pkgs.callPackage ../packages/tunnel-client.nix {})];
+    };
+  }
 ]

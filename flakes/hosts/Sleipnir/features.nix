@@ -61,6 +61,7 @@
     zed.enable = true;
     lem.enable = true;
   };
+  feature.agents.tunnel-client.enable = true;
   feature.system.bootvine.enable = true;
   feature.notes.joplin.enable = true;
   feature.ai = {
