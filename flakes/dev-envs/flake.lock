@@ -10,11 +10,11 @@
       },
       "locked": {
         "dir": "flakes/agents",
-        "lastModified": 1798035481,
-        "narHash": "sha256-BQMzm7gVzFwNwNQNp393YSvIvxDQF7t9rbnQ4ebEQrU=",
+        "lastModified": 1798277546,
+        "narHash": "sha256-fK/5Ygr1U5EatFA38OKvIpEbvzEBeg+mhsGxk1mRTXo=",
         "owner": "davidlee",
         "repo": "nix-config",
-        "rev": "bb8d5ef0f6f93938ae44a6c0235856c232d102f9",
+        "rev": "389ec714b99526b607e91a647e18a62c9769af63",
         "type": "github"
       },
       "original": {
@@ -244,11 +244,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1798005845,
-        "narHash": "sha256-rIsZCNtX69UwUtzWCSPoAKdZxHiAnJx0MHiueylEz7o=",
+        "lastModified": 1798258892,
+        "narHash": "sha256-zRHO+/v2YGfxzUAY7DZz770Pd1LPRvKrl3ixGqR21Ak=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "e5e483bbf77175d7f71e3e656021c6644bd2f774",
+        "rev": "4c635b06af5890361fae2f52df04d6831616fa60",
         "type": "github"
       },
       "original": {
@@ -305,11 +305,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1797460341,
-        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {
@@ -385,11 +385,11 @@
     },
     "nixpkgs_7": {
       "locked": {
-        "lastModified": 1797460341,
-        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {
@@ -515,11 +515,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797944454,
-        "narHash": "sha256-gkVxZptLWOb2XYeF73Ew+IrbaiIfVJPYen/M6KkOcig=",
+        "lastModified": 1798209828,
+        "narHash": "sha256-vpxBu83T8RhsAiLl/zOAk//9sDfeaVrGr88Ndt3BNPc=",
         "owner": "davidlee",
         "repo": "zmux",
-        "rev": "502e5d4da404390dcffb55450389e61f2d598944",
+        "rev": "4c9e4b9cf96f2958abd5f61a53dc598c3cd1cf2e",
         "type": "github"
       },
       "original": {
